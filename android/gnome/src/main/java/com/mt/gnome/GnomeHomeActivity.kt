@@ -440,7 +440,7 @@ class GnomeHomeActivity : Activity() {
         AlertDialog.Builder(this).setTitle("Remove desktop shortcut?")
             .setMessage("\"$title\" will be removed from this desktop only. The installed app is not uninstalled.")
             .setNegativeButton("Cancel", null).setPositiveButton("Remove") { _, _ ->
-                val hidden = (prefs.getStringSet("hidden_desktop_shortcuts", emptySet()) ?: emptySet()).toMutableSet()
+                val hidden = (prefs.getStringSet(workspacePrefKey("hidden_desktop_shortcuts"), emptySet()) ?: emptySet()).toMutableSet()
                 hidden.add(key); prefs.edit().putStringSet(workspacePrefKey("hidden_desktop_shortcuts"), hidden).apply(); buildDesktop()
             }.show()
     }
@@ -525,7 +525,7 @@ class GnomeHomeActivity : Activity() {
     }
 
     private fun addShortcut(entry: AppMenuEntry) {
-        val shortcuts = (prefs.getStringSet("desktop_shortcuts", emptySet()) ?: emptySet()).toMutableSet()
+        val shortcuts = (prefs.getStringSet(workspacePrefKey("desktop_shortcuts"), emptySet()) ?: emptySet()).toMutableSet()
         shortcuts.add(entry.key)
         val hidden = (prefs.getStringSet("hidden_desktop_shortcuts", emptySet()) ?: emptySet()).toMutableSet()
         hidden.remove(entry.key)
@@ -720,7 +720,7 @@ class GnomeHomeActivity : Activity() {
                 }
                 2 -> chooseWorkspaceWallpaper()
                 3 -> {
-                    prefs.edit().remove("hidden_desktop_shortcuts").apply()
+                    prefs.edit().remove(workspacePrefKey("hidden_desktop_shortcuts")).apply()
                     buildDesktop()
                 }
                 4 -> {
