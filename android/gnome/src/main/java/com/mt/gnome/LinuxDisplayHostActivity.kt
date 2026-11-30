@@ -29,7 +29,7 @@ class LinuxDisplayHostActivity : Activity() {
         distro = intent.getStringExtra(EXTRA_DISTRO) ?: "debian"
 
         MainActivity.getInstance().initLorieView(this)
-        display = MainActivity.getInstance().lorieView
+        display = MainActivity.getInstance().getLorieView()
             ?: throw IllegalStateException("Termux:X11 renderer could not be created")
         status = TextView(this).apply {
             text = "Starting MT-Desk X11 display…"
