@@ -43,6 +43,20 @@ class LinuxDisplayHostActivity : Activity() {
         frame.addView(display, FrameLayout.LayoutParams(-1, -1))
         frame.addView(status, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
         setContentView(frame)
+        display.setOnTouchListener { view, event ->
+            val x = event.x.coerceIn(0f, view.width.toFloat()).toInt()
+            val y = event.y.coerceIn(0f, view.height.toFloat()).toInt()
+            when (event.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN,
+                android.view.MotionEvent.ACTION_MOVE -> display.sendMouseEvent(x.toFloat(), y.toFloat(), 1, true, false)
+                android.view.MotionEvent.ACTION_UP,
+                android.view.MotionEvent.ACTION_CANCEL -> display.sendMouseEvent(x.toFloat(), y.toFloat(), 1, false, false)
+            }
+            true
+        }
+        display.setOnKeyListener { _, keyCode, event ->
+            display.sendKeyEvent(event.scanCode, keyCode, event.action == android.view.KeyEvent.ACTION_DOWN)
+        }
 
         display.holder.addCallback(object : android.view.SurfaceHolder.Callback {
             override fun surfaceCreated(holder: android.view.SurfaceHolder) {
