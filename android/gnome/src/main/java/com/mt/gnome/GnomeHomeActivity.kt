@@ -446,7 +446,7 @@ class GnomeHomeActivity : Activity() {
     }
 
     private fun showDesktopMenu(anchor: View) {
-        val items = arrayOf("Applications", "Terminal", "Files", "Desktop settings", "Refresh Linux apps", "Workspaces", "System settings")
+        val items = arrayOf("Applications", "Terminal", "Files", "Desktop settings", "Refresh Linux apps", "Workspaces", "Linux graphics diagnostics", "System settings")
         AlertDialog.Builder(this).setTitle("MT-GNOME").setItems(items) { _, which ->
             when (which) {
                 0 -> showApplicationDrawer()
@@ -455,7 +455,7 @@ class GnomeHomeActivity : Activity() {
                 3 -> showDesktopCustomizer()
                 4 -> refreshLinuxApps()
                 5 -> showWorkspaceSwitcher()
-                6 -> startActivity(Intent(Settings.ACTION_SETTINGS))
+                6 -> startActivity(Intent(this, LinuxGraphicsTestActivity::class.java))\n                7 -> startActivity(Intent(Settings.ACTION_SETTINGS))
             }
         }.show()
     }
