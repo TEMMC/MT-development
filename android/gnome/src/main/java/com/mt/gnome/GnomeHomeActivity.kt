@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.app.Dialog
 import android.content.Intent
+import android.content.ClipData
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.IntentFilter
@@ -287,6 +288,18 @@ class GnomeHomeActivity : Activity() {
             val key = "linux:${app.distro}:${app.desktopId}"
             if (!hidden.contains(key)) addLinuxDesktopIcon(appGrid, app, key)
         }
+        appGrid.setOnDragListener { _, event ->
+            when (event.action) {
+                android.view.DragEvent.ACTION_DRAG_STARTED -> event.clipDescription?.label == "mt-desktop-app"
+                android.view.DragEvent.ACTION_DROP -> {
+                    val key = event.clipData?.getItemAt(0)?.text?.toString()
+                    val entry = applicationMenuEntries().firstOrNull { it.key == key }
+                    if (entry != null) addShortcut(entry)
+                    true
+                }
+                else -> true
+            }
+        }
         val scroller = ScrollView(this).apply { overScrollMode = View.OVER_SCROLL_NEVER; addView(appGrid) }
         if (shortcuts.isEmpty() && (!showLinuxApps || linuxApps.isEmpty())) {
             surface.addView(label("Your desktop is clean. Open Applications and choose “Add to desktop” to place shortcuts here.",
@@ -306,6 +319,7 @@ class GnomeHomeActivity : Activity() {
         }
         data class DockEntry(val id: String, val glyph: String, val caption: String, val action: () -> Unit)
         val dockItems = listOf(
+            DockEntry("apps", "▦", "Apps") { showApplicationDrawer() },
             DockEntry("terminal", "⌘", "Terminal") { openTerminalWindow() },
             DockEntry("files", "▤", "Files") { openInternalWindow(FileManagerActivity::class.java) },
             DockEntry("tools", "▣", "Tools") { openInternalWindow(DesktopToolsActivity::class.java) },
@@ -334,7 +348,7 @@ class GnomeHomeActivity : Activity() {
             gravity = Gravity.CENTER; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END
         }, LinearLayout.LayoutParams(-1, dp(32)))
         grid.addView(cell, GridLayout.LayoutParams().apply {
-            width = 0; height = dp(94); columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
+            width = dp(92); height = dp(94); columnSpec = GridLayout.spec(GridLayout.UNDEFINED)
             setMargins(dp(4), dp(4), dp(4), dp(4))
         })
     }
@@ -400,7 +414,7 @@ class GnomeHomeActivity : Activity() {
                 linuxScanRunning = false
                 if (!isFinishing && !isDestroyed) buildDesktop()
             }
-        }.apply { isDaemon = true; name = "MT-GNOME-LinuxAppScan"; start() }
+        }.apply { isDaemon = true; name = "MT-Desk-LinuxAppScan"; start() }
     }
 
     private fun launchLinuxApp(app: LinuxDesktopApp) {
@@ -545,7 +559,10 @@ class GnomeHomeActivity : Activity() {
             setPadding(dp(12), dp(8), dp(12), dp(8))
         }
         root.addView(searchBox, LinearLayout.LayoutParams(-1, dp(46)))
-        val categories = (listOf("All") + entries.map { it.category }.distinct().sorted()).toMutableList()
+        var selectedSource = "Android"
+        val sourceBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        root.addView(sourceBar, LinearLayout.LayoutParams(-1, dp(44)))
+        var categories = (listOf("All") + entries.filter { it.source == selectedSource }.map { it.category }.distinct().sorted()).toMutableList()
         var selectedCategory = "All"
         val categoryBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val categoryScroll = HorizontalScrollView(this).apply {
@@ -557,6 +574,21 @@ class GnomeHomeActivity : Activity() {
         val appScroll = ScrollView(this).apply { addView(appList); isFillViewport = true }
         root.addView(appScroll, LinearLayout.LayoutParams(-1, 0, 1f))
         fun renderApps() {
+            sourceBar.removeAllViews()
+            listOf("Android", "Linux").forEach { source ->
+                val sourceButton = Button(this).apply {
+                    text = if (source == "Android") "Android apps" else "Linux apps"
+                    isAllCaps = false; textSize = 11f; setTextColor(Color.WHITE)
+                    background = rounded(if (selectedSource == source) themeColors()[1] else Color.rgb(45,51,66), 9)
+                    setOnClickListener {
+                        selectedSource = source
+                        categories = (listOf("All") + entries.filter { it.source == selectedSource }.map { it.category }.distinct().sorted()).toMutableList()
+                        selectedCategory = "All"
+                        renderApps()
+                    }
+                }
+                sourceBar.addView(sourceButton, LinearLayout.LayoutParams(0, dp(38), 1f).apply { setMargins(dp(3),dp(2),dp(3),dp(2)) })
+            }
             categoryBar.removeAllViews()
             categories.forEach { category ->
                 val chip = Button(this).apply {
@@ -571,7 +603,7 @@ class GnomeHomeActivity : Activity() {
             }
             appList.removeAllViews()
             val term = searchBox.text.toString().trim().lowercase(Locale.ROOT)
-            val filtered = entries.filter { (selectedCategory == "All" || it.category == selectedCategory) &&
+            val filtered = entries.filter { it.source == selectedSource && (selectedCategory == "All" || it.category == selectedCategory) &&
                 (term.isEmpty() || it.name.lowercase(Locale.ROOT).contains(term) || it.category.lowercase(Locale.ROOT).contains(term)) }
             if (filtered.isEmpty()) appList.addView(label("No matching applications", 12, muted).apply { setPadding(dp(12), dp(18), dp(12), dp(18)) })
             filtered.forEach { entry ->
@@ -602,9 +634,8 @@ class GnomeHomeActivity : Activity() {
                     entry.linuxApp?.let { launchLinuxApp(it) }
                 }
                 row.setOnLongClickListener {
-                    AlertDialog.Builder(this).setTitle("Add desktop shortcut?")
-                        .setMessage("Add ${entry.name} to the desktop?").setNegativeButton("Cancel", null)
-                        .setPositiveButton("Add") { _, _ -> addShortcut(entry) }.show()
+                    val clip = ClipData.newPlainText("mt-desktop-app", entry.key)
+                    row.startDragAndDrop(clip, View.DragShadowBuilder(row), entry.key, 0)
                     true
                 }
                 val add = Button(this).apply {
@@ -639,10 +670,10 @@ class GnomeHomeActivity : Activity() {
     private fun showDesktopCustomizer() {
         val options = arrayOf("Show desktop icon labels", "Show Android apps", "Show Linux apps",
             "Show clock in top panel", "Show workspace button", "Show settings button",
-            "Show Terminal in dock", "Show Files in dock", "Show Tools in dock", "Show Workspaces in dock", "Show Customize in dock")
+            "Show Apps in dock", "Show Terminal in dock", "Show Files in dock", "Show Tools in dock", "Show Workspaces in dock", "Show Customize in dock")
         val keys = arrayOf("desktop_icon_labels", "show_android_apps", "show_linux_apps",
             "show_top_clock", "show_workspace_button", "show_top_settings",
-            "dock_terminal", "dock_files", "dock_tools", "dock_workspaces", "dock_customize")
+            "dock_apps", "dock_terminal", "dock_files", "dock_tools", "dock_workspaces", "dock_customize")
         val defaults = BooleanArray(options.size) { true }
         val checked = BooleanArray(options.size) { i -> prefs.getBoolean(keys[i], defaults[i]) }
         AlertDialog.Builder(this).setTitle("Customize desktop")
