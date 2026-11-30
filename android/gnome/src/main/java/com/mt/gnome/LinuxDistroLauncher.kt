@@ -15,20 +15,20 @@ internal object LinuxDistroLauncher {
         chmod 700 /run/user/0
         unset DISPLAY WAYLAND_DISPLAY
         for candidate in /run/user/0/wayland-* /tmp/wayland-*; do
-            [ -S "$candidate" ] || continue
-            WAYLAND_DISPLAY="$candidate"
+            [ -S "${'$'}candidate" ] || continue
+            WAYLAND_DISPLAY="${'$'}candidate"
             export WAYLAND_DISPLAY
             break
         done
-        if [ -z "$WAYLAND_DISPLAY" ]; then
+        if [ -z "${'$'}WAYLAND_DISPLAY" ]; then
             for candidate in /tmp/.X11-unix/X*; do
-                [ -S "$candidate" ] || continue
-                DISPLAY=":${candidate##*/X}"
+                [ -S "${'$'}candidate" ] || continue
+                DISPLAY=":${'$'}{candidate##*/X}"
                 export DISPLAY
                 break
             done
         fi
-        if [ -z "$WAYLAND_DISPLAY" ] && [ -z "$DISPLAY" ]; then
+        if [ -z "${'$'}WAYLAND_DISPLAY" ] && [ -z "${'$'}DISPLAY" ]; then
             echo 'No live MT-Desk Wayland or X11 display socket is available.'
             echo 'The compositor/X server must be started before launching Linux GUI applications.'
             exit 78
@@ -45,9 +45,9 @@ internal object LinuxDistroLauncher {
             else
                 nohup gnome-terminal >/tmp/mt-gnome-terminal.log 2>&1 </dev/null &
             fi
-            launch_pid=$!
+            launch_pid=${'$'}!
             sleep 1
-            if ! kill -0 "$launch_pid" 2>/dev/null; then
+            if ! kill -0 "${'$'}launch_pid" 2>/dev/null; then
                 cat /tmp/mt-gnome-terminal.log 2>/dev/null || true
                 exit 1
             fi
@@ -78,35 +78,35 @@ internal object LinuxDistroLauncher {
         val bbPath = "/data/adb/magisk/busybox"
         val inner = """
             set -eu
-            BB="$1"; R="$2"; CMD="$3"
-            "$BB" mount --make-rprivate /
-            test -x "$R/bin/sh" || { echo "Linux rootfs is missing /bin/sh: $R"; exit 127; }
-            mkdir -p "$R/dev" "$R/proc" "$R/sys" "$R/run" "$R/tmp"
-            "$BB" mount -t tmpfs -o mode=755,nosuid tmpfs "$R/dev"
+            BB="${'$'}1"; R="${'$'}2"; CMD="${'$'}3"
+            "${'$'}BB" mount --make-rprivate /
+            test -x "${'$'}R/bin/sh" || { echo "Linux rootfs is missing /bin/sh: ${'$'}R"; exit 127; }
+            mkdir -p "${'$'}R/dev" "${'$'}R/proc" "${'$'}R/sys" "${'$'}R/run" "${'$'}R/tmp"
+            "${'$'}BB" mount -t tmpfs -o mode=755,nosuid tmpfs "${'$'}R/dev"
             for spec in "null 1 3" "zero 1 5" "full 1 7" "random 1 8" "urandom 1 9" "tty 5 0"; do
-                set -- $spec
-                "$BB" mknod "$R/dev/$1" c "$2" "$3"
-                chmod 666 "$R/dev/$1"
-                "$BB" mount --bind "/dev/$1" "$R/dev/$1"
+                set -- ${'$'}spec
+                "${'$'}BB" mknod "${'$'}R/dev/${'$'}1" c "${'$'}2" "${'$'}3"
+                chmod 666 "${'$'}R/dev/${'$'}1"
+                "${'$'}BB" mount --bind "/dev/${'$'}1" "${'$'}R/dev/${'$'}1"
             done
-            mkdir -p "$R/dev/pts" "$R/dev/shm"
-            "$BB" mount -t devpts -o newinstance,ptmxmode=0666,mode=0620 devpts "$R/dev/pts"
-            ln -sf pts/ptmx "$R/dev/ptmx"
-            "$BB" mount -t tmpfs -o mode=1777,nosuid,nodev tmpfs "$R/dev/shm"
-            ln -sf /proc/self/fd "$R/dev/fd"
-            ln -sf /proc/self/fd/0 "$R/dev/stdin"
-            ln -sf /proc/self/fd/1 "$R/dev/stdout"
-            ln -sf /proc/self/fd/2 "$R/dev/stderr"
-            "$BB" mount -t proc proc "$R/proc"
-            "$BB" mount -t sysfs sysfs "$R/sys"
-            exec chroot "$R" /bin/sh -c 'export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; export HOME=/root USER=root LOGNAME=root; exec /bin/sh -c "$1"' _ "$CMD"
+            mkdir -p "${'$'}R/dev/pts" "${'$'}R/dev/shm"
+            "${'$'}BB" mount -t devpts -o newinstance,ptmxmode=0666,mode=0620 devpts "${'$'}R/dev/pts"
+            ln -sf pts/ptmx "${'$'}R/dev/ptmx"
+            "${'$'}BB" mount -t tmpfs -o mode=1777,nosuid,nodev tmpfs "${'$'}R/dev/shm"
+            ln -sf /proc/self/fd "${'$'}R/dev/fd"
+            ln -sf /proc/self/fd/0 "${'$'}R/dev/stdin"
+            ln -sf /proc/self/fd/1 "${'$'}R/dev/stdout"
+            ln -sf /proc/self/fd/2 "${'$'}R/dev/stderr"
+            "${'$'}BB" mount -t proc proc "${'$'}R/proc"
+            "${'$'}BB" mount -t sysfs sysfs "${'$'}R/sys"
+            exec chroot "${'$'}R" /bin/sh -c 'export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; export HOME=/root USER=root LOGNAME=root; exec /bin/sh -c "${'$'}1"' _ "${'$'}CMD"
         """.trimIndent()
         val script = """
-            PATH=/system/bin:/system/xbin:/sbin:/data/adb/magisk:/vendor/bin:/product/bin:$PATH
+            PATH=/system/bin:/system/xbin:/sbin:/data/adb/magisk:/vendor/bin:/product/bin:${'$'}PATH
             export PATH
             BB='$bbPath'
-            if [ ! -x "$BB" ]; then BB=$(command -v busybox) || exit 126; fi
-            exec unshare -m /system/bin/sh -c ${quote(inner)} _ "$BB" ${quote(rootPath)} ${quote(command)}
+            if [ ! -x "${'$'}BB" ]; then BB=${'$'}(command -v busybox) || exit 126; fi
+            exec unshare -m /system/bin/sh -c ${quote(inner)} _ "${'$'}BB" ${quote(rootPath)} ${quote(command)}
         """.trimIndent()
         return try {
             val suPath = resolveSu()
