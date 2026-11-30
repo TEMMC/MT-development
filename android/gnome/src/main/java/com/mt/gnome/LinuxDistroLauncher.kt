@@ -85,6 +85,7 @@ internal object LinuxDistroLauncher {
             mkdir -p "${'$'}R/tmp/.X11-unix"
             [ -S "${'$'}HOST_SOCKET" ] || { echo "MT-Desk X11 socket is missing: ${'$'}HOST_SOCKET"; exit 78; }
             rm -f "${'$'}R/tmp/.X11-unix/X0"
+            : > "${'$'}R/tmp/.X11-unix/X0"
             "${'$'}BB" mount --bind "${'$'}HOST_SOCKET" "${'$'}R/tmp/.X11-unix/X0"
             exec chroot "${'$'}R" /bin/sh -c 'export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; export HOME=/root USER=root LOGNAME=root DISPLAY=:0; unset WAYLAND_DISPLAY; exec /bin/sh -c "${'$'}1"' _ "${'$'}CMD"
         """.trimIndent()
