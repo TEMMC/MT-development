@@ -1,0 +1,111 @@
+package com.mt.gnome
+
+import android.app.Activity
+import android.graphics.Color
+import android.os.Bundle
+import android.os.ParcelFileDescriptor
+import android.util.Log
+import android.view.Gravity
+import android.widget.FrameLayout
+import android.widget.TextView
+import com.mt.os.x11.X11ServiceClient
+import com.termux.x11.LorieView
+import com.termux.x11.MainActivity
+import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
+
+/** Owns the Android Surface and the real Termux:X11 server for Linux GUI sessions. */
+class LinuxDisplayHostActivity : Activity() {
+    private lateinit var display: LorieView
+    private lateinit var status: TextView
+    private var client: X11ServiceClient? = null
+    private val launched = AtomicBoolean(false)
+    private var distro: String = "debian"
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.statusBarColor = Color.BLACK
+        window.navigationBarColor = Color.BLACK
+        distro = intent.getStringExtra(EXTRA_DISTRO) ?: "debian"
+
+        MainActivity.getInstance().initLorieView(this)
+        display = MainActivity.getInstance().lorieView
+            ?: throw IllegalStateException("Termux:X11 renderer could not be created")
+        status = TextView(this).apply {
+            text = "Starting MT-Desk X11 display…"
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            setPadding(16, 10, 16, 10)
+            setBackgroundColor(0x99000000.toInt())
+        }
+        val frame = FrameLayout(this)
+        frame.setBackgroundColor(Color.BLACK)
+        frame.addView(display, FrameLayout.LayoutParams(-1, -1))
+        frame.addView(status, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
+        setContentView(frame)
+
+        display.holder.addCallback(object : android.view.SurfaceHolder.Callback {
+            override fun surfaceCreated(holder: android.view.SurfaceHolder) {
+                connectServer()
+            }
+            override fun surfaceChanged(holder: android.view.SurfaceHolder, format: Int, width: Int, height: Int) {
+                display.triggerCallback()
+            }
+            override fun surfaceDestroyed(holder: android.view.SurfaceHolder) {}
+        })
+        if (display.holder.surface.isValid) connectServer()
+    }
+
+    private fun connectServer() {
+        if (client != null || isFinishing) return
+        status.text = "Starting embedded Xorg server…"
+        client = X11ServiceClient(this, { connection, logcat ->
+            try {
+                val fd = connection.detachFd()
+                display.connect(fd)
+                logcat?.let { display.startLogcat(it.detachFd()) }
+                status.text = "MT-Desk X11 display ready · launching Linux application…"
+                display.postDelayed({ status.visibility = TextView.GONE }, 3500)
+                launchLinuxTerminal()
+            } catch (error: Throwable) {
+                showFailure("Could not attach the X11 renderer: ${error.message}")
+            }
+        }, { message, error ->
+            Log.e(TAG, message, error)
+            showFailure(message + (error?.message?.let { "\n$it" } ?: ""))
+        }).also { it.connect() }
+    }
+
+    private fun launchLinuxTerminal() {
+        if (!launched.compareAndSet(false, true)) return
+        Thread {
+            val result = LinuxDistroLauncher.launchGnomeTerminal(distro)
+            runOnUiThread {
+                if (result.first != 0) showFailure(result.second.ifBlank { "Linux GUI application failed to launch (exit ${result.first})." })
+                else {
+                    status.visibility = TextView.VISIBLE
+                    status.text = "GNOME Terminal started · X11 display :0"
+                    display.postDelayed({ status.visibility = TextView.GONE }, 4000)
+                }
+            }
+        }.apply { isDaemon = true; name = "MTDesk-Linux-GUI"; start() }
+    }
+
+    private fun showFailure(message: String) {
+        runOnUiThread {
+            status.visibility = TextView.VISIBLE
+            status.text = "DISPLAY STARTUP FAILED\n$message"
+        }
+    }
+
+    override fun onDestroy() {
+        client?.disconnect()
+        client = null
+        super.onDestroy()
+    }
+
+    companion object {
+        const val EXTRA_DISTRO = "com.mt.gnome.extra.DISTRO"
+        private const val TAG = "MT-Desk.DisplayHost"
+    }
+}
