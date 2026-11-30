@@ -16,7 +16,7 @@ import android.view.WindowManager
 import android.widget.Toast
 import kotlin.math.abs
 
-/** Full-screen touch-to-mouse layer. Touches anywhere on the display move and operate the desktop pointer. */
+/** Compact corner trackpad. Only the trackpad box captures pointer gestures. */
 class PointerOverlayService : Service() {
     private var wm: WindowManager? = null
     private var touchSurface: View? = null
@@ -53,12 +53,12 @@ class PointerOverlayService : Service() {
             return START_NOT_STICKY
         }
         if (!android.provider.Settings.canDrawOverlays(this)) {
-            Toast.makeText(this, "Allow Display over other apps for MT-GNOME pointer", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Allow Display over other apps for MT-Desk pointer", Toast.LENGTH_LONG).show()
             stopSelf()
             return START_NOT_STICKY
         }
         if (!MTGNOMEAccessibilityService.isConnected()) {
-            Toast.makeText(this, "Enable MT-GNOME Pointer in Accessibility settings for mouse clicks and scrolling", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Enable MT-Desk Pointer in Accessibility settings for mouse clicks and scrolling", Toast.LENGTH_LONG).show()
         }
         val size = screenSize()
         pointerX = size.x * 0.5f
@@ -101,29 +101,49 @@ class PointerOverlayService : Service() {
         }
     }
 
+    /** Compact bottom-corner trackpad. Only this small pad captures pointer gestures. */
     private fun addFullScreenTouchSurface() {
-        val view = View(this).apply {
-            // Transparent and full-screen: every touch position becomes a relative mouse movement.
-            setBackgroundColor(Color.TRANSPARENT)
+        val pad = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(8), dp(6), dp(8), dp(6))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xCC182334.toInt())
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1), 0xFF6D8EBB.toInt())
+            }
+            addView(android.widget.TextView(this@PointerOverlayService).apply {
+                text = "TRACKPAD"
+                textSize = 9f
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+                isClickable = false
+            }, android.widget.LinearLayout.LayoutParams(-1, dp(18)))
+            addView(android.widget.TextView(this@PointerOverlayService).apply {
+                text = "Move · Tap · Scroll"
+                textSize = 8f
+                setTextColor(0xFFCAD5E5.toInt())
+                gravity = Gravity.CENTER
+                isClickable = false
+            }, android.widget.LinearLayout.LayoutParams(-1, dp(16)))
             isClickable = true
-            isFocusable = false
             setOnTouchListener { _, event -> handleTouch(event) }
         }
         val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.MATCH_PARENT,
+            dp(156), dp(116),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = Gravity.TOP or Gravity.START
+            gravity = Gravity.BOTTOM or Gravity.END
+            x = dp(12)
+            y = dp(86)
         }
         try {
-            wm?.addView(view, params)
-            touchSurface = view
+            wm?.addView(pad, params)
+            touchSurface = pad
         } catch (error: Exception) {
-            Toast.makeText(this, "Could not activate full-screen pointer: ${error.message}", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Could not activate corner trackpad: ${error.message}", Toast.LENGTH_LONG).show()
             stopSelf()
         }
     }
@@ -225,7 +245,7 @@ class PointerOverlayService : Service() {
     private fun warnAccessibility() {
         if (accessibilityWarningShown) return
         accessibilityWarningShown = true
-        Toast.makeText(this, "Enable MT-GNOME Pointer in Android Accessibility settings to use mouse clicks", Toast.LENGTH_LONG).show()
+        Toast.makeText(this, "Enable MT-Desk Pointer in Android Accessibility settings to use mouse clicks", Toast.LENGTH_LONG).show()
     }
 
     private fun movePointer(x: Float, y: Float) {
