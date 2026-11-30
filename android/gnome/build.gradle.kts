@@ -15,7 +15,7 @@ android {
     compileSdk = 36
     ndkVersion = "27.3.13750724"
     defaultConfig {
-        applicationId = "com.mt.gnome"
+        applicationId = "com.mt.desktop"
         minSdk = 34
         targetSdk = 34
         versionCode = 5
