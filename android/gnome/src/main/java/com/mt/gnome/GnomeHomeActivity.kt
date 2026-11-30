@@ -4,6 +4,9 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.app.Dialog
 import android.content.Intent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
 import android.net.Uri
 import android.Manifest
 import android.content.pm.PackageManager
@@ -18,6 +21,8 @@ import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.Build
 import android.provider.Settings
 import android.text.Editable
@@ -51,14 +56,48 @@ class GnomeHomeActivity : Activity() {
     private var wallpaperName = "Aurora"
     private var activeWorkspace = 1
     private val wallpaperRequest = 4102
+    companion object { private const val KEY_SCREEN_OFF_LOCK_DELAY = "screen_off_lock_delay_seconds" }
     private data class LinuxDesktopApp(val distro: String, val name: String, val desktopId: String, val exec: String, val categories: String = "")
     private var linuxApps: List<LinuxDesktopApp> = emptyList()
     private var linuxScanRunning = false
     private var lockScreenLaunching = false
+    private val screenLockHandler = Handler(Looper.getMainLooper())
+    private val screenOffLock = Runnable {
+        if (prefs.getBoolean(LockSecurityActivity.KEY_ENABLED, false)) {
+            prefs.edit().putBoolean(LockSecurityActivity.KEY_SESSION_UNLOCKED, false).apply()
+        }
+    }
+    private val screenStateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                Intent.ACTION_SCREEN_OFF -> {
+                    screenLockHandler.removeCallbacks(screenOffLock)
+                    val seconds = prefs.getInt(KEY_SCREEN_OFF_LOCK_DELAY, 5).coerceIn(0, 300)
+                    if (seconds == 0) screenLockHandler.post(screenOffLock)
+                    else screenLockHandler.postDelayed(screenOffLock, seconds * 1000L)
+                }
+                Intent.ACTION_USER_PRESENT -> screenLockHandler.removeCallbacks(screenOffLock)
+            }
+        }
+    }
+    private var screenReceiverRegistered = false
     private val distroIds = listOf("alpine", "debian", "ubuntu", "arch", "fedora", "void", "kali", "nixos", "gentoo", "opensuse", "rocky", "openwrt")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val screenFilter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_USER_PRESENT)
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(screenStateReceiver, screenFilter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                @Suppress("DEPRECATION")
+                registerReceiver(screenStateReceiver, screenFilter)
+            }
+            screenReceiverRegistered = true
+        } catch (_: Exception) { screenReceiverRegistered = false }
         activeWorkspace = prefs.getInt("active_workspace", 1).coerceIn(1, 4)
         wallpaperName = prefs.getString("workspace_${activeWorkspace}_wallpaper", prefs.getString("wallpaper", prefs.getString("theme", "Aurora"))) ?: "Aurora"
         applyOrientationPreference()
@@ -103,11 +142,13 @@ class GnomeHomeActivity : Activity() {
         if (::rootStatus.isInitialized) updateRootStatus()
     }
 
-    override fun onUserLeaveHint() {
-        super.onUserLeaveHint()
-        if (prefs.getBoolean(LockSecurityActivity.KEY_ENABLED, false)) {
-            prefs.edit().putBoolean(LockSecurityActivity.KEY_SESSION_UNLOCKED, false).apply()
+    override fun onDestroy() {
+        screenLockHandler.removeCallbacks(screenOffLock)
+        if (screenReceiverRegistered) {
+            try { unregisterReceiver(screenStateReceiver) } catch (_: Exception) {}
+            screenReceiverRegistered = false
         }
+        super.onDestroy()
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
@@ -1246,6 +1287,17 @@ class GnomeHomeActivity : Activity() {
         navItem("System & Security") {
             page("System & Security","Root access, Android permissions and optional command-line utilities")
             item("Root access","Authorize or verify Magisk integration") { enableLinuxWindows() }
+            item("Lock after screen turns off", "Wait before requiring the desktop PIN, password or pattern again") {
+                val values = intArrayOf(0, 5, 10, 15, 30, 60, 120, 300)
+                val names = arrayOf("Immediately", "5 seconds", "10 seconds", "15 seconds", "30 seconds", "1 minute", "2 minutes", "5 minutes")
+                val current = prefs.getInt(KEY_SCREEN_OFF_LOCK_DELAY, 5)
+                val selected = values.indexOf(current).coerceAtLeast(1)
+                AlertDialog.Builder(this).setTitle("Lock delay after screen off")
+                    .setSingleChoiceItems(names, selected) { d, which ->
+                        prefs.edit().putInt(KEY_SCREEN_OFF_LOCK_DELAY, values[which]).apply()
+                        d.dismiss(); toast("Screen-off lock delay updated")
+                    }.setNegativeButton("Cancel", null).show()
+            }
             item("BusyBox prerequisite","Check whether the BusyBox binary provided by your Magisk module is available to MT-GNOME. BusyBox is needed for the supported root-assisted distribution utility workflow; it does not replace the private mount namespace or make unsafe commands safe.") { checkBusyBox() }
             item("Notification permission","Allow MT-GNOME to show installation and desktop notifications") {
                 if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 8112)
