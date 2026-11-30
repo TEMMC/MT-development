@@ -3,6 +3,10 @@ package com.mt.gnome
 import android.app.Activity
 import android.app.AlertDialog
 import android.graphics.Color
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.view.MotionEvent
 import android.os.Bundle
 import android.text.InputType
 import android.view.Gravity
@@ -111,28 +115,20 @@ class LockSecurityActivity : Activity() {
         if (selectedMode == "pattern") {
             pattern.clear()
             patternLabel = TextView(this).apply {
-                text = "Tap at least four dots to create your pattern"
+                text = "Draw a pattern connecting at least four dots"
                 setTextColor(Color.WHITE); textSize = 13f; gravity = Gravity.CENTER
+                setPadding(0, 0, 0, dp(8))
             }
             content.addView(patternLabel)
-            val grid = GridLayout(this).apply { columnCount = 3; rowCount = 3 }
-            repeat(9) { index ->
-                grid.addView(actionButton("●") {
-                    val node = (index + 1).toString()
-                    if (!pattern.contains(node)) pattern.append(node)
-                    patternLabel.text = "Pattern: " + "● ".repeat(pattern.length)
-                }, GridLayout.LayoutParams().apply {
-                    width = dp(66); height = dp(58)
-                    setMargins(dp(3), dp(3), dp(3), dp(3))
-                    rowSpec = GridLayout.spec(index / 3)
-                    columnSpec = GridLayout.spec(index % 3)
-                })
-            }
-            content.addView(grid)
+            content.addView(PatternInputView { value ->
+                pattern.clear(); pattern.append(value)
+                patternLabel.text = "Pattern: " + "● ".repeat(pattern.length)
+            }, LinearLayout.LayoutParams(dp(236), dp(236)))
             content.addView(actionButton("Clear pattern") {
                 pattern.clear()
-                patternLabel.text = "Tap at least four dots to create your pattern"
+                patternLabel.text = "Draw a pattern connecting at least four dots"
             })
+
         } else {
             credential = EditText(this).apply {
                 setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
@@ -166,28 +162,21 @@ class LockSecurityActivity : Activity() {
     private fun showUnlockForm() {
         content.removeAllViews()
         if (selectedMode == "pattern") {
+            pattern.clear()
             patternLabel = TextView(this).apply {
-                text = "Tap at least four dots in your pattern"
+                text = "Draw your pattern to unlock"
                 setTextColor(Color.WHITE); textSize = 14f; gravity = Gravity.CENTER
-                setPadding(0, 0, 0, dp(12))
+                setPadding(0, 0, 0, dp(8))
             }
             content.addView(patternLabel)
-            val grid = GridLayout(this).apply { columnCount = 3; rowCount = 3; alignmentMode = GridLayout.ALIGN_BOUNDS }
-            repeat(9) { index ->
-                grid.addView(actionButton("●") {
-                    val node = (index + 1).toString()
-                    if (!pattern.contains(node)) pattern.append(node)
-                    patternLabel.text = "Pattern: " + "● ".repeat(pattern.length)
-                }, GridLayout.LayoutParams().apply {
-                    width = dp(66); height = dp(58)
-                    setMargins(dp(3), dp(3), dp(3), dp(3))
-                    rowSpec = GridLayout.spec(index / 3)
-                    columnSpec = GridLayout.spec(index % 3)
-                })
-            }
-            content.addView(grid)
-            content.addView(actionButton("Clear pattern") { pattern.clear(); patternLabel.text = "Tap at least four dots in your pattern" },
-                LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(8) })
+            content.addView(PatternInputView { value ->
+                pattern.clear(); pattern.append(value)
+                patternLabel.text = "Pattern: " + "● ".repeat(pattern.length)
+            }, LinearLayout.LayoutParams(dp(236), dp(236)))
+            content.addView(actionButton("Clear pattern") {
+                pattern.clear(); patternLabel.text = "Draw your pattern to unlock"
+            }, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(8) })
+
         } else {
             credential = EditText(this).apply {
                 setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
@@ -215,6 +204,73 @@ class LockSecurityActivity : Activity() {
                 else credential.text?.clear()
             }
         }, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(12) })
+    }
+
+    /** A gesture-based 3x3 pattern pad. It captures touch so the parent ScrollView cannot steal strokes. */
+    private inner class PatternInputView(
+        context: android.content.Context,
+        private val onPatternChanged: (String) -> Unit
+    ) : View(context) {
+        private val points = mutableListOf<Int>()
+        private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = blue; strokeWidth = dp(4).toFloat(); style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
+        }
+        private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.LTGRAY; style = Paint.Style.FILL }
+        private val activePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = blue; style = Paint.Style.FILL }
+        private val path = Path()
+        private fun center(index: Int): Pair<Float, Float> {
+            val inset = width * 0.18f
+            val step = (width - 2f * inset) / 2f
+            return Pair(inset + (index % 3) * step, inset + (index / 3) * step)
+        }
+        private fun hit(x: Float, y: Float): Int? {
+            val radius = width * 0.14f
+            return (0..8).firstOrNull { i ->
+                val (cx, cy) = center(i)
+                kotlin.math.hypot((x-cx).toDouble(), (y-cy).toDouble()) <= radius
+            }
+        }
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            path.reset()
+            points.forEachIndexed { position, index ->
+                val (x,y) = center(index)
+                if (position == 0) path.moveTo(x,y) else path.lineTo(x,y)
+            }
+            canvas.drawPath(path, linePaint)
+            for (i in 0..8) {
+                val (x,y) = center(i)
+                canvas.drawCircle(x,y,dp(if (points.contains(i)) 13 else 10).toFloat(),
+                    if (points.contains(i)) activePaint else dotPaint)
+            }
+        }
+        override fun onTouchEvent(event: MotionEvent): Boolean {
+            parent?.requestDisallowInterceptTouchEvent(true)
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    points.clear()
+                    hit(event.x,event.y)?.let { points.add(it) }
+                    invalidate()
+                    return true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    hit(event.x,event.y)?.let { if (!points.contains(it)) points.add(it) }
+                    invalidate()
+                    return true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    hit(event.x,event.y)?.let { if (!points.contains(it)) points.add(it) }
+                    onPatternChanged(points.joinToString("") { (it + 1).toString() })
+                    invalidate()
+                    parent?.requestDisallowInterceptTouchEvent(false)
+                    performClick()
+                    return true
+                }
+            }
+            return true
+        }
+        override fun performClick(): Boolean { super.performClick(); return true }
     }
 
     private fun saveCredential(value: String) {
