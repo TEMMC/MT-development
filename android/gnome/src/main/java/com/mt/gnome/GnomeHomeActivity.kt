@@ -455,7 +455,8 @@ class GnomeHomeActivity : Activity() {
                 3 -> showDesktopCustomizer()
                 4 -> refreshLinuxApps()
                 5 -> showWorkspaceSwitcher()
-                6 -> startActivity(Intent(this, LinuxGraphicsTestActivity::class.java))\n                7 -> startActivity(Intent(Settings.ACTION_SETTINGS))
+                6 -> startActivity(Intent(this, LinuxGraphicsTestActivity::class.java))
+                7 -> startActivity(Intent(Settings.ACTION_SETTINGS))
             }
         }.show()
     }
