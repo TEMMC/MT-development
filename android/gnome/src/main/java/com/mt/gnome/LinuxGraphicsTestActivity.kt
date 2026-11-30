@@ -55,9 +55,17 @@ class LinuxGraphicsTestActivity : Activity(), GLSurfaceView.Renderer {
         details.appendLine("GPU: ${getSystemProperty("ro.hardware.egl")} / ${getSystemProperty("ro.vendor.gpu")} ")
         details.appendLine("DRM nodes: " + listOf("/dev/dri/card0", "/dev/dri/renderD128").filter { File(it).exists() }.ifEmpty { listOf("not visible to app") }.joinToString())
         details.appendLine("Runtime libraries:")
-        val libDir = applicationInfo.nativeLibraryDir
-        listOf("libmagicdesk_wayland_executor.so", "libmagicdesk_wayland_client.so", "libmagicdesk_graphics_host.so")
-            .forEach { name -> details.appendLine("  ${if (File(libDir, name).isFile) "FOUND" else "MISSING"} $name") }
+        val libDir = File(applicationInfo.nativeLibraryDir)
+        val packagedLibraries = libDir.listFiles()
+            ?.filter { it.isFile && it.name.endsWith(".so") }
+            ?.map { it.name }
+            ?.sorted()
+            .orEmpty()
+        details.appendLine("Packaged native libraries (${packagedLibraries.size}):")
+        if (packagedLibraries.isEmpty()) details.appendLine("  none visible")
+        else packagedLibraries.forEach { details.appendLine("  $it") }
+        details.appendLine("Wayland session: NOT TESTED by this screen")
+        details.appendLine("Linux client surface: NOT TESTED by this screen")
         report.text = details.toString()
     }
 
