@@ -11,28 +11,10 @@ internal object LinuxDistroLauncher {
     private fun displayEnvironment(): String = """
         export HOME=/root USER=root LOGNAME=root
         export XDG_RUNTIME_DIR=/run/user/0
-        mkdir -p /run/user/0 /tmp
+        export DISPLAY=:0
+        unset WAYLAND_DISPLAY
+        mkdir -p /run/user/0 /tmp/.X11-unix
         chmod 700 /run/user/0
-        unset DISPLAY WAYLAND_DISPLAY
-        for candidate in /run/user/0/wayland-* /tmp/wayland-*; do
-            [ -S "${'$'}candidate" ] || continue
-            WAYLAND_DISPLAY="${'$'}candidate"
-            export WAYLAND_DISPLAY
-            break
-        done
-        if [ -z "${'$'}WAYLAND_DISPLAY" ]; then
-            for candidate in /tmp/.X11-unix/X*; do
-                [ -S "${'$'}candidate" ] || continue
-                DISPLAY=":${'$'}{candidate##*/X}"
-                export DISPLAY
-                break
-            done
-        fi
-        if [ -z "${'$'}WAYLAND_DISPLAY" ] && [ -z "${'$'}DISPLAY" ]; then
-            echo 'No live MT-Desk Wayland or X11 display socket is available.'
-            echo 'The compositor/X server must be started before launching Linux GUI applications.'
-            exit 78
-        fi
     """.trimIndent()
 
     fun launchGnomeTerminal(id: String): Pair<Int, String> {
@@ -99,7 +81,13 @@ internal object LinuxDistroLauncher {
             ln -sf /proc/self/fd/2 "${'$'}R/dev/stderr"
             "${'$'}BB" mount -t proc proc "${'$'}R/proc"
             "${'$'}BB" mount -t sysfs sysfs "${'$'}R/sys"
-            exec chroot "${'$'}R" /bin/sh -c 'export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; export HOME=/root USER=root LOGNAME=root; exec /bin/sh -c "${'$'}1"' _ "${'$'}CMD"
+            HOST_SOCKET="${'$'}4"
+            mkdir -p "${'$'}R/tmp/.X11-unix"
+            [ -S "${'$'}HOST_SOCKET" ] || { echo "MT-Desk X11 socket is missing: ${'$'}HOST_SOCKET"; exit 78; }
+            if [ ! -S "${'$'}R/tmp/.X11-unix/X0" ]; then
+                "${'$'}BB" mount --bind "${'$'}HOST_SOCKET" "${'$'}R/tmp/.X11-unix/X0"
+            fi
+            exec chroot "${'$'}R" /bin/sh -c 'export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; export HOME=/root USER=root LOGNAME=root DISPLAY=:0; unset WAYLAND_DISPLAY; exec /bin/sh -c "${'$'}1"' _ "${'$'}CMD"
         """.trimIndent()
         val script = """
             PATH=/system/bin:/system/xbin:/sbin:/data/adb/magisk:/vendor/bin:/product/bin:${'$'}PATH
