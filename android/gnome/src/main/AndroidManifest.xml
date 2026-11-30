@@ -43,7 +43,7 @@
             </intent-filter>
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/mt_gnome_accessibility" />
         </service>
-        <activity android:name=".FileManagerActivity" android:exported="false" android:label="MT Files" android:screenOrientation="landscape" android:resizeableActivity="true" />
+        <activity android:name=".LinuxGraphicsTestActivity" android:exported="false" android:label="Linux graphics diagnostics" android:screenOrientation="landscape" />\n        <activity android:name=".FileManagerActivity" android:exported="false" android:label="MT Files" android:screenOrientation="landscape" android:resizeableActivity="true" />
         <activity android:name=".DesktopToolsActivity" android:exported="false" android:label="Desktop Tools" android:screenOrientation="landscape" android:resizeableActivity="true" />
         <activity android:name=".LockSecurityActivity" android:exported="false" android:label="Desktop security" android:screenOrientation="landscape" android:excludeFromRecents="true" />
         <activity android:name=".DistroCatalogActivity" android:exported="false" android:label="GNOME Terminal catalogue" android:screenOrientation="landscape" android:resizeableActivity="true" />
