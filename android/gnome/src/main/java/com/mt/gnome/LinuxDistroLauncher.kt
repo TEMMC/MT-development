@@ -60,8 +60,792 @@ internal object LinuxDistroLauncher {
         val bbPath = "/data/adb/magisk/busybox"
         val inner = """
             set -eu
-            BB="${'$'}1"; R="${'$'}2"; CMD="${'$'}3"
-            "${'$'}BB" mount --make-rprivate /
+            BB="${'
+            test -x "${'$'}R/bin/sh" || { echo "Linux rootfs is missing /bin/sh: ${'$'}R"; exit 127; }
+            mkdir -p "${'$'}R/dev" "${'$'}R/proc" "${'$'}R/sys" "${'$'}R/run" "${'$'}R/tmp"
+            "${'$'}BB" mount -t tmpfs -o mode=755,nosuid tmpfs "${'$'}R/dev"
+            for spec in "null 1 3" "zero 1 5" "full 1 7" "random 1 8" "urandom 1 9" "tty 5 0"; do
+                set -- ${'$'}spec
+                "${'$'}BB" mknod "${'$'}R/dev/${'$'}1" c "${'$'}2" "${'$'}3"
+                chmod 666 "${'$'}R/dev/${'$'}1"
+                "${'$'}BB" mount --bind "/dev/${'$'}1" "${'$'}R/dev/${'$'}1"
+            done
+            mkdir -p "${'$'}R/dev/pts" "${'$'}R/dev/shm"
+            "${'$'}BB" mount -t devpts -o newinstance,ptmxmode=0666,mode=0620 devpts "${'$'}R/dev/pts"
+            ln -sf pts/ptmx "${'$'}R/dev/ptmx"
+            "${'$'}BB" mount -t tmpfs -o mode=1777,nosuid,nodev tmpfs "${'$'}R/dev/shm"
+            ln -sf /proc/self/fd "${'$'}R/dev/fd"
+            ln -sf /proc/self/fd/0 "${'$'}R/dev/stdin"
+            ln -sf /proc/self/fd/1 "${'$'}R/dev/stdout"
+            ln -sf /proc/self/fd/2 "${'$'}R/dev/stderr"
+            "${'$'}BB" mount -t proc proc "${'$'}R/proc"
+            "${'$'}BB" mount -t sysfs sysfs "${'$'}R/sys"
+            mkdir -p "${'
+            [ -S "${'$'}HOST_SOCKET" ] || { echo "MT-Desk X11 socket is missing: ${'$'}HOST_SOCKET"; exit 78; }
+            rm -f "${'$'}R/tmp/.X11-unix/X0"
+            : > "${'$'}R/tmp/.X11-unix/X0"
+            "${'$'}BB" mount --bind "${'$'}HOST_SOCKET" "${'$'}R/tmp/.X11-unix/X0"
+            exec chroot "${'$'}R" /bin/sh -c 'export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; export HOME=/root USER=root LOGNAME=root DISPLAY=:0; unset WAYLAND_DISPLAY; exec /bin/sh -c "${'$'}1"' _ "${'$'}CMD"
+        """.trimIndent()
+        val script = """
+            PATH=/system/bin:/system/xbin:/sbin:/data/adb/magisk:/vendor/bin:/product/bin:${'$'}PATH
+            export PATH
+            BB='$bbPath'
+            if [ ! -x "${'$'}BB" ]; then BB=${'$'}(command -v busybox) || exit 126; fi
+            exec unshare -m /system/bin/sh -c ${quote(inner)} _ "${'$'}BB" ${quote(rootPath)} ${quote(command)} ${quote("/data/user/0/com.mt.gnome/files/tmp/.X11-unix/X0")}
+        """.trimIndent()
+        return try {
+            val suPath = resolveSu()
+            onOutput("Requesting root authorization through Magisk…")
+            onOutput("Starting isolated Linux command for $id…")
+            val process = Runtime.getRuntime().exec(arrayOf(suPath, "-c", "exec 2>&1; $script"))
+            val output = StringBuilder()
+            val reader = Thread {
+                try {
+                    process.inputStream.bufferedReader().useLines { lines ->
+                        lines.forEach { line ->
+                            synchronized(output) { output.append(line).append('\n') }
+                            try { onOutput(line) } catch (_: Exception) { }
+                        }
+                    }
+                } catch (_: Exception) { }
+            }.apply { isDaemon = true; start() }
+            if (!process.waitFor(timeoutSeconds, TimeUnit.SECONDS)) {
+                process.destroy()
+                if (process.isAlive) process.destroyForcibly()
+                reader.join(500)
+                return Pair(124, "Linux command timed out after $timeoutSeconds seconds")
+            }
+            reader.join(1500)
+            Pair(process.exitValue(), synchronized(output) { output.toString() })
+        } catch (e: Exception) {
+            val message = e.message ?: e.toString()
+            try { onOutput("ROOT / LAUNCH ERROR: $message") } catch (_: Exception) { }
+            Pair(126, message)
+        }
+    }
+
+    private fun resolveSu(): String {
+        val candidates = listOf("/system/bin/su", "/system/xbin/su", "/sbin/su", "/debug_ramdisk/su", "/data/adb/magisk/su", "/data/adb/ksu/bin/su")
+        return candidates.firstOrNull { File(it).canExecute() } ?: "su"
+    }
+
+    private fun quote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
+}
+}1"; R="${'
+            test -x "${'$'}R/bin/sh" || { echo "Linux rootfs is missing /bin/sh: ${'$'}R"; exit 127; }
+            mkdir -p "${'$'}R/dev" "${'$'}R/proc" "${'$'}R/sys" "${'$'}R/run" "${'$'}R/tmp"
+            "${'$'}BB" mount -t tmpfs -o mode=755,nosuid tmpfs "${'$'}R/dev"
+            for spec in "null 1 3" "zero 1 5" "full 1 7" "random 1 8" "urandom 1 9" "tty 5 0"; do
+                set -- ${'$'}spec
+                "${'$'}BB" mknod "${'$'}R/dev/${'$'}1" c "${'$'}2" "${'$'}3"
+                chmod 666 "${'$'}R/dev/${'$'}1"
+                "${'$'}BB" mount --bind "/dev/${'$'}1" "${'$'}R/dev/${'$'}1"
+            done
+            mkdir -p "${'$'}R/dev/pts" "${'$'}R/dev/shm"
+            "${'$'}BB" mount -t devpts -o newinstance,ptmxmode=0666,mode=0620 devpts "${'$'}R/dev/pts"
+            ln -sf pts/ptmx "${'$'}R/dev/ptmx"
+            "${'$'}BB" mount -t tmpfs -o mode=1777,nosuid,nodev tmpfs "${'$'}R/dev/shm"
+            ln -sf /proc/self/fd "${'$'}R/dev/fd"
+            ln -sf /proc/self/fd/0 "${'$'}R/dev/stdin"
+            ln -sf /proc/self/fd/1 "${'$'}R/dev/stdout"
+            ln -sf /proc/self/fd/2 "${'$'}R/dev/stderr"
+            "${'$'}BB" mount -t proc proc "${'$'}R/proc"
+            "${'$'}BB" mount -t sysfs sysfs "${'$'}R/sys"
+            HOST_SOCKET="${'$'}4"
+            mkdir -p "${'$'}R/tmp/.X11-unix"
+            [ -S "${'$'}HOST_SOCKET" ] || { echo "MT-Desk X11 socket is missing: ${'$'}HOST_SOCKET"; exit 78; }
+            rm -f "${'$'}R/tmp/.X11-unix/X0"
+            : > "${'$'}R/tmp/.X11-unix/X0"
+            "${'$'}BB" mount --bind "${'$'}HOST_SOCKET" "${'$'}R/tmp/.X11-unix/X0"
+            exec chroot "${'$'}R" /bin/sh -c 'export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; export HOME=/root USER=root LOGNAME=root DISPLAY=:0; unset WAYLAND_DISPLAY; exec /bin/sh -c "${'$'}1"' _ "${'$'}CMD"
+        """.trimIndent()
+        val script = """
+            PATH=/system/bin:/system/xbin:/sbin:/data/adb/magisk:/vendor/bin:/product/bin:${'$'}PATH
+            export PATH
+            BB='$bbPath'
+            if [ ! -x "${'$'}BB" ]; then BB=${'$'}(command -v busybox) || exit 126; fi
+            exec unshare -m /system/bin/sh -c ${quote(inner)} _ "${'$'}BB" ${quote(rootPath)} ${quote(command)} ${quote("/data/user/0/com.mt.desktop/files/tmp/.X11-unix/X0")}
+        """.trimIndent()
+        return try {
+            val suPath = resolveSu()
+            onOutput("Requesting root authorization through Magisk…")
+            onOutput("Starting isolated Linux command for $id…")
+            val process = Runtime.getRuntime().exec(arrayOf(suPath, "-c", "exec 2>&1; $script"))
+            val output = StringBuilder()
+            val reader = Thread {
+                try {
+                    process.inputStream.bufferedReader().useLines { lines ->
+                        lines.forEach { line ->
+                            synchronized(output) { output.append(line).append('\n') }
+                            try { onOutput(line) } catch (_: Exception) { }
+                        }
+                    }
+                } catch (_: Exception) { }
+            }.apply { isDaemon = true; start() }
+            if (!process.waitFor(timeoutSeconds, TimeUnit.SECONDS)) {
+                process.destroy()
+                if (process.isAlive) process.destroyForcibly()
+                reader.join(500)
+                return Pair(124, "Linux command timed out after $timeoutSeconds seconds")
+            }
+            reader.join(1500)
+            Pair(process.exitValue(), synchronized(output) { output.toString() })
+        } catch (e: Exception) {
+            val message = e.message ?: e.toString()
+            try { onOutput("ROOT / LAUNCH ERROR: $message") } catch (_: Exception) { }
+            Pair(126, message)
+        }
+    }
+
+    private fun resolveSu(): String {
+        val candidates = listOf("/system/bin/su", "/system/xbin/su", "/sbin/su", "/debug_ramdisk/su", "/data/adb/magisk/su", "/data/adb/ksu/bin/su")
+        return candidates.firstOrNull { File(it).canExecute() } ?: "su"
+    }
+
+    private fun quote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
+}
+}2"; CMD="${'
+            test -x "${'$'}R/bin/sh" || { echo "Linux rootfs is missing /bin/sh: ${'$'}R"; exit 127; }
+            mkdir -p "${'$'}R/dev" "${'$'}R/proc" "${'$'}R/sys" "${'$'}R/run" "${'$'}R/tmp"
+            "${'$'}BB" mount -t tmpfs -o mode=755,nosuid tmpfs "${'$'}R/dev"
+            for spec in "null 1 3" "zero 1 5" "full 1 7" "random 1 8" "urandom 1 9" "tty 5 0"; do
+                set -- ${'$'}spec
+                "${'$'}BB" mknod "${'$'}R/dev/${'$'}1" c "${'$'}2" "${'$'}3"
+                chmod 666 "${'$'}R/dev/${'$'}1"
+                "${'$'}BB" mount --bind "/dev/${'$'}1" "${'$'}R/dev/${'$'}1"
+            done
+            mkdir -p "${'$'}R/dev/pts" "${'$'}R/dev/shm"
+            "${'$'}BB" mount -t devpts -o newinstance,ptmxmode=0666,mode=0620 devpts "${'$'}R/dev/pts"
+            ln -sf pts/ptmx "${'$'}R/dev/ptmx"
+            "${'$'}BB" mount -t tmpfs -o mode=1777,nosuid,nodev tmpfs "${'$'}R/dev/shm"
+            ln -sf /proc/self/fd "${'$'}R/dev/fd"
+            ln -sf /proc/self/fd/0 "${'$'}R/dev/stdin"
+            ln -sf /proc/self/fd/1 "${'$'}R/dev/stdout"
+            ln -sf /proc/self/fd/2 "${'$'}R/dev/stderr"
+            "${'$'}BB" mount -t proc proc "${'$'}R/proc"
+            "${'$'}BB" mount -t sysfs sysfs "${'$'}R/sys"
+            HOST_SOCKET="${'$'}4"
+            mkdir -p "${'$'}R/tmp/.X11-unix"
+            [ -S "${'$'}HOST_SOCKET" ] || { echo "MT-Desk X11 socket is missing: ${'$'}HOST_SOCKET"; exit 78; }
+            rm -f "${'$'}R/tmp/.X11-unix/X0"
+            : > "${'$'}R/tmp/.X11-unix/X0"
+            "${'$'}BB" mount --bind "${'$'}HOST_SOCKET" "${'$'}R/tmp/.X11-unix/X0"
+            exec chroot "${'$'}R" /bin/sh -c 'export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; export HOME=/root USER=root LOGNAME=root DISPLAY=:0; unset WAYLAND_DISPLAY; exec /bin/sh -c "${'$'}1"' _ "${'$'}CMD"
+        """.trimIndent()
+        val script = """
+            PATH=/system/bin:/system/xbin:/sbin:/data/adb/magisk:/vendor/bin:/product/bin:${'$'}PATH
+            export PATH
+            BB='$bbPath'
+            if [ ! -x "${'$'}BB" ]; then BB=${'$'}(command -v busybox) || exit 126; fi
+            exec unshare -m /system/bin/sh -c ${quote(inner)} _ "${'$'}BB" ${quote(rootPath)} ${quote(command)} ${quote("/data/user/0/com.mt.desktop/files/tmp/.X11-unix/X0")}
+        """.trimIndent()
+        return try {
+            val suPath = resolveSu()
+            onOutput("Requesting root authorization through Magisk…")
+            onOutput("Starting isolated Linux command for $id…")
+            val process = Runtime.getRuntime().exec(arrayOf(suPath, "-c", "exec 2>&1; $script"))
+            val output = StringBuilder()
+            val reader = Thread {
+                try {
+                    process.inputStream.bufferedReader().useLines { lines ->
+                        lines.forEach { line ->
+                            synchronized(output) { output.append(line).append('\n') }
+                            try { onOutput(line) } catch (_: Exception) { }
+                        }
+                    }
+                } catch (_: Exception) { }
+            }.apply { isDaemon = true; start() }
+            if (!process.waitFor(timeoutSeconds, TimeUnit.SECONDS)) {
+                process.destroy()
+                if (process.isAlive) process.destroyForcibly()
+                reader.join(500)
+                return Pair(124, "Linux command timed out after $timeoutSeconds seconds")
+            }
+            reader.join(1500)
+            Pair(process.exitValue(), synchronized(output) { output.toString() })
+        } catch (e: Exception) {
+            val message = e.message ?: e.toString()
+            try { onOutput("ROOT / LAUNCH ERROR: $message") } catch (_: Exception) { }
+            Pair(126, message)
+        }
+    }
+
+    private fun resolveSu(): String {
+        val candidates = listOf("/system/bin/su", "/system/xbin/su", "/sbin/su", "/debug_ramdisk/su", "/data/adb/magisk/su", "/data/adb/ksu/bin/su")
+        return candidates.firstOrNull { File(it).canExecute() } ?: "su"
+    }
+
+    private fun quote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
+}
+}3"; HOST_SOCKET="${'
+            test -x "${'$'}R/bin/sh" || { echo "Linux rootfs is missing /bin/sh: ${'$'}R"; exit 127; }
+            mkdir -p "${'$'}R/dev" "${'$'}R/proc" "${'$'}R/sys" "${'$'}R/run" "${'$'}R/tmp"
+            "${'$'}BB" mount -t tmpfs -o mode=755,nosuid tmpfs "${'$'}R/dev"
+            for spec in "null 1 3" "zero 1 5" "full 1 7" "random 1 8" "urandom 1 9" "tty 5 0"; do
+                set -- ${'$'}spec
+                "${'$'}BB" mknod "${'$'}R/dev/${'$'}1" c "${'$'}2" "${'$'}3"
+                chmod 666 "${'$'}R/dev/${'$'}1"
+                "${'$'}BB" mount --bind "/dev/${'$'}1" "${'$'}R/dev/${'$'}1"
+            done
+            mkdir -p "${'$'}R/dev/pts" "${'$'}R/dev/shm"
+            "${'$'}BB" mount -t devpts -o newinstance,ptmxmode=0666,mode=0620 devpts "${'$'}R/dev/pts"
+            ln -sf pts/ptmx "${'$'}R/dev/ptmx"
+            "${'$'}BB" mount -t tmpfs -o mode=1777,nosuid,nodev tmpfs "${'$'}R/dev/shm"
+            ln -sf /proc/self/fd "${'$'}R/dev/fd"
+            ln -sf /proc/self/fd/0 "${'$'}R/dev/stdin"
+            ln -sf /proc/self/fd/1 "${'$'}R/dev/stdout"
+            ln -sf /proc/self/fd/2 "${'$'}R/dev/stderr"
+            "${'$'}BB" mount -t proc proc "${'$'}R/proc"
+            "${'$'}BB" mount -t sysfs sysfs "${'$'}R/sys"
+            HOST_SOCKET="${'$'}4"
+            mkdir -p "${'$'}R/tmp/.X11-unix"
+            [ -S "${'$'}HOST_SOCKET" ] || { echo "MT-Desk X11 socket is missing: ${'$'}HOST_SOCKET"; exit 78; }
+            rm -f "${'$'}R/tmp/.X11-unix/X0"
+            : > "${'$'}R/tmp/.X11-unix/X0"
+            "${'$'}BB" mount --bind "${'$'}HOST_SOCKET" "${'$'}R/tmp/.X11-unix/X0"
+            exec chroot "${'$'}R" /bin/sh -c 'export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; export HOME=/root USER=root LOGNAME=root DISPLAY=:0; unset WAYLAND_DISPLAY; exec /bin/sh -c "${'$'}1"' _ "${'$'}CMD"
+        """.trimIndent()
+        val script = """
+            PATH=/system/bin:/system/xbin:/sbin:/data/adb/magisk:/vendor/bin:/product/bin:${'$'}PATH
+            export PATH
+            BB='$bbPath'
+            if [ ! -x "${'$'}BB" ]; then BB=${'$'}(command -v busybox) || exit 126; fi
+            exec unshare -m /system/bin/sh -c ${quote(inner)} _ "${'$'}BB" ${quote(rootPath)} ${quote(command)} ${quote("/data/user/0/com.mt.desktop/files/tmp/.X11-unix/X0")}
+        """.trimIndent()
+        return try {
+            val suPath = resolveSu()
+            onOutput("Requesting root authorization through Magisk…")
+            onOutput("Starting isolated Linux command for $id…")
+            val process = Runtime.getRuntime().exec(arrayOf(suPath, "-c", "exec 2>&1; $script"))
+            val output = StringBuilder()
+            val reader = Thread {
+                try {
+                    process.inputStream.bufferedReader().useLines { lines ->
+                        lines.forEach { line ->
+                            synchronized(output) { output.append(line).append('\n') }
+                            try { onOutput(line) } catch (_: Exception) { }
+                        }
+                    }
+                } catch (_: Exception) { }
+            }.apply { isDaemon = true; start() }
+            if (!process.waitFor(timeoutSeconds, TimeUnit.SECONDS)) {
+                process.destroy()
+                if (process.isAlive) process.destroyForcibly()
+                reader.join(500)
+                return Pair(124, "Linux command timed out after $timeoutSeconds seconds")
+            }
+            reader.join(1500)
+            Pair(process.exitValue(), synchronized(output) { output.toString() })
+        } catch (e: Exception) {
+            val message = e.message ?: e.toString()
+            try { onOutput("ROOT / LAUNCH ERROR: $message") } catch (_: Exception) { }
+            Pair(126, message)
+        }
+    }
+
+    private fun resolveSu(): String {
+        val candidates = listOf("/system/bin/su", "/system/xbin/su", "/sbin/su", "/debug_ramdisk/su", "/data/adb/magisk/su", "/data/adb/ksu/bin/su")
+        return candidates.firstOrNull { File(it).canExecute() } ?: "su"
+    }
+
+    private fun quote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
+}
+}4"
+            # Save argument 4 before the device-node loop uses set -- for each spec.
+            "${'
+            test -x "${'$'}R/bin/sh" || { echo "Linux rootfs is missing /bin/sh: ${'$'}R"; exit 127; }
+            mkdir -p "${'$'}R/dev" "${'$'}R/proc" "${'$'}R/sys" "${'$'}R/run" "${'$'}R/tmp"
+            "${'$'}BB" mount -t tmpfs -o mode=755,nosuid tmpfs "${'$'}R/dev"
+            for spec in "null 1 3" "zero 1 5" "full 1 7" "random 1 8" "urandom 1 9" "tty 5 0"; do
+                set -- ${'$'}spec
+                "${'$'}BB" mknod "${'$'}R/dev/${'$'}1" c "${'$'}2" "${'$'}3"
+                chmod 666 "${'$'}R/dev/${'$'}1"
+                "${'$'}BB" mount --bind "/dev/${'$'}1" "${'$'}R/dev/${'$'}1"
+            done
+            mkdir -p "${'$'}R/dev/pts" "${'$'}R/dev/shm"
+            "${'$'}BB" mount -t devpts -o newinstance,ptmxmode=0666,mode=0620 devpts "${'$'}R/dev/pts"
+            ln -sf pts/ptmx "${'$'}R/dev/ptmx"
+            "${'$'}BB" mount -t tmpfs -o mode=1777,nosuid,nodev tmpfs "${'$'}R/dev/shm"
+            ln -sf /proc/self/fd "${'$'}R/dev/fd"
+            ln -sf /proc/self/fd/0 "${'$'}R/dev/stdin"
+            ln -sf /proc/self/fd/1 "${'$'}R/dev/stdout"
+            ln -sf /proc/self/fd/2 "${'$'}R/dev/stderr"
+            "${'$'}BB" mount -t proc proc "${'$'}R/proc"
+            "${'$'}BB" mount -t sysfs sysfs "${'$'}R/sys"
+            HOST_SOCKET="${'$'}4"
+            mkdir -p "${'$'}R/tmp/.X11-unix"
+            [ -S "${'$'}HOST_SOCKET" ] || { echo "MT-Desk X11 socket is missing: ${'$'}HOST_SOCKET"; exit 78; }
+            rm -f "${'$'}R/tmp/.X11-unix/X0"
+            : > "${'$'}R/tmp/.X11-unix/X0"
+            "${'$'}BB" mount --bind "${'$'}HOST_SOCKET" "${'$'}R/tmp/.X11-unix/X0"
+            exec chroot "${'$'}R" /bin/sh -c 'export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; export HOME=/root USER=root LOGNAME=root DISPLAY=:0; unset WAYLAND_DISPLAY; exec /bin/sh -c "${'$'}1"' _ "${'$'}CMD"
+        """.trimIndent()
+        val script = """
+            PATH=/system/bin:/system/xbin:/sbin:/data/adb/magisk:/vendor/bin:/product/bin:${'$'}PATH
+            export PATH
+            BB='$bbPath'
+            if [ ! -x "${'$'}BB" ]; then BB=${'$'}(command -v busybox) || exit 126; fi
+            exec unshare -m /system/bin/sh -c ${quote(inner)} _ "${'$'}BB" ${quote(rootPath)} ${quote(command)} ${quote("/data/user/0/com.mt.desktop/files/tmp/.X11-unix/X0")}
+        """.trimIndent()
+        return try {
+            val suPath = resolveSu()
+            onOutput("Requesting root authorization through Magisk…")
+            onOutput("Starting isolated Linux command for $id…")
+            val process = Runtime.getRuntime().exec(arrayOf(suPath, "-c", "exec 2>&1; $script"))
+            val output = StringBuilder()
+            val reader = Thread {
+                try {
+                    process.inputStream.bufferedReader().useLines { lines ->
+                        lines.forEach { line ->
+                            synchronized(output) { output.append(line).append('\n') }
+                            try { onOutput(line) } catch (_: Exception) { }
+                        }
+                    }
+                } catch (_: Exception) { }
+            }.apply { isDaemon = true; start() }
+            if (!process.waitFor(timeoutSeconds, TimeUnit.SECONDS)) {
+                process.destroy()
+                if (process.isAlive) process.destroyForcibly()
+                reader.join(500)
+                return Pair(124, "Linux command timed out after $timeoutSeconds seconds")
+            }
+            reader.join(1500)
+            Pair(process.exitValue(), synchronized(output) { output.toString() })
+        } catch (e: Exception) {
+            val message = e.message ?: e.toString()
+            try { onOutput("ROOT / LAUNCH ERROR: $message") } catch (_: Exception) { }
+            Pair(126, message)
+        }
+    }
+
+    private fun resolveSu(): String {
+        val candidates = listOf("/system/bin/su", "/system/xbin/su", "/sbin/su", "/debug_ramdisk/su", "/data/adb/magisk/su", "/data/adb/ksu/bin/su")
+        return candidates.firstOrNull { File(it).canExecute() } ?: "su"
+    }
+
+    private fun quote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
+}
+}BB" mount --make-rprivate /
+            test -x "${'$'}R/bin/sh" || { echo "Linux rootfs is missing /bin/sh: ${'$'}R"; exit 127; }
+            mkdir -p "${'$'}R/dev" "${'$'}R/proc" "${'$'}R/sys" "${'$'}R/run" "${'$'}R/tmp"
+            "${'$'}BB" mount -t tmpfs -o mode=755,nosuid tmpfs "${'$'}R/dev"
+            for spec in "null 1 3" "zero 1 5" "full 1 7" "random 1 8" "urandom 1 9" "tty 5 0"; do
+                set -- ${'$'}spec
+                "${'$'}BB" mknod "${'$'}R/dev/${'$'}1" c "${'$'}2" "${'$'}3"
+                chmod 666 "${'$'}R/dev/${'$'}1"
+                "${'$'}BB" mount --bind "/dev/${'$'}1" "${'$'}R/dev/${'$'}1"
+            done
+            mkdir -p "${'$'}R/dev/pts" "${'$'}R/dev/shm"
+            "${'$'}BB" mount -t devpts -o newinstance,ptmxmode=0666,mode=0620 devpts "${'$'}R/dev/pts"
+            ln -sf pts/ptmx "${'$'}R/dev/ptmx"
+            "${'$'}BB" mount -t tmpfs -o mode=1777,nosuid,nodev tmpfs "${'$'}R/dev/shm"
+            ln -sf /proc/self/fd "${'$'}R/dev/fd"
+            ln -sf /proc/self/fd/0 "${'$'}R/dev/stdin"
+            ln -sf /proc/self/fd/1 "${'$'}R/dev/stdout"
+            ln -sf /proc/self/fd/2 "${'$'}R/dev/stderr"
+            "${'$'}BB" mount -t proc proc "${'$'}R/proc"
+            "${'$'}BB" mount -t sysfs sysfs "${'$'}R/sys"
+            HOST_SOCKET="${'$'}4"
+            mkdir -p "${'$'}R/tmp/.X11-unix"
+            [ -S "${'$'}HOST_SOCKET" ] || { echo "MT-Desk X11 socket is missing: ${'$'}HOST_SOCKET"; exit 78; }
+            rm -f "${'$'}R/tmp/.X11-unix/X0"
+            : > "${'$'}R/tmp/.X11-unix/X0"
+            "${'$'}BB" mount --bind "${'$'}HOST_SOCKET" "${'$'}R/tmp/.X11-unix/X0"
+            exec chroot "${'$'}R" /bin/sh -c 'export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; export HOME=/root USER=root LOGNAME=root DISPLAY=:0; unset WAYLAND_DISPLAY; exec /bin/sh -c "${'$'}1"' _ "${'$'}CMD"
+        """.trimIndent()
+        val script = """
+            PATH=/system/bin:/system/xbin:/sbin:/data/adb/magisk:/vendor/bin:/product/bin:${'$'}PATH
+            export PATH
+            BB='$bbPath'
+            if [ ! -x "${'$'}BB" ]; then BB=${'$'}(command -v busybox) || exit 126; fi
+            exec unshare -m /system/bin/sh -c ${quote(inner)} _ "${'$'}BB" ${quote(rootPath)} ${quote(command)} ${quote("/data/user/0/com.mt.desktop/files/tmp/.X11-unix/X0")}
+        """.trimIndent()
+        return try {
+            val suPath = resolveSu()
+            onOutput("Requesting root authorization through Magisk…")
+            onOutput("Starting isolated Linux command for $id…")
+            val process = Runtime.getRuntime().exec(arrayOf(suPath, "-c", "exec 2>&1; $script"))
+            val output = StringBuilder()
+            val reader = Thread {
+                try {
+                    process.inputStream.bufferedReader().useLines { lines ->
+                        lines.forEach { line ->
+                            synchronized(output) { output.append(line).append('\n') }
+                            try { onOutput(line) } catch (_: Exception) { }
+                        }
+                    }
+                } catch (_: Exception) { }
+            }.apply { isDaemon = true; start() }
+            if (!process.waitFor(timeoutSeconds, TimeUnit.SECONDS)) {
+                process.destroy()
+                if (process.isAlive) process.destroyForcibly()
+                reader.join(500)
+                return Pair(124, "Linux command timed out after $timeoutSeconds seconds")
+            }
+            reader.join(1500)
+            Pair(process.exitValue(), synchronized(output) { output.toString() })
+        } catch (e: Exception) {
+            val message = e.message ?: e.toString()
+            try { onOutput("ROOT / LAUNCH ERROR: $message") } catch (_: Exception) { }
+            Pair(126, message)
+        }
+    }
+
+    private fun resolveSu(): String {
+        val candidates = listOf("/system/bin/su", "/system/xbin/su", "/sbin/su", "/debug_ramdisk/su", "/data/adb/magisk/su", "/data/adb/ksu/bin/su")
+        return candidates.firstOrNull { File(it).canExecute() } ?: "su"
+    }
+
+    private fun quote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
+}
+}R/tmp/.X11-unix"
+            [ -S "${'$'}HOST_SOCKET" ] || { echo "MT-Desk X11 socket is missing: ${'$'}HOST_SOCKET"; exit 78; }
+            rm -f "${'$'}R/tmp/.X11-unix/X0"
+            : > "${'$'}R/tmp/.X11-unix/X0"
+            "${'$'}BB" mount --bind "${'$'}HOST_SOCKET" "${'$'}R/tmp/.X11-unix/X0"
+            exec chroot "${'$'}R" /bin/sh -c 'export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; export HOME=/root USER=root LOGNAME=root DISPLAY=:0; unset WAYLAND_DISPLAY; exec /bin/sh -c "${'$'}1"' _ "${'$'}CMD"
+        """.trimIndent()
+        val script = """
+            PATH=/system/bin:/system/xbin:/sbin:/data/adb/magisk:/vendor/bin:/product/bin:${'$'}PATH
+            export PATH
+            BB='$bbPath'
+            if [ ! -x "${'$'}BB" ]; then BB=${'$'}(command -v busybox) || exit 126; fi
+            exec unshare -m /system/bin/sh -c ${quote(inner)} _ "${'$'}BB" ${quote(rootPath)} ${quote(command)} ${quote("/data/user/0/com.mt.desktop/files/tmp/.X11-unix/X0")}
+        """.trimIndent()
+        return try {
+            val suPath = resolveSu()
+            onOutput("Requesting root authorization through Magisk…")
+            onOutput("Starting isolated Linux command for $id…")
+            val process = Runtime.getRuntime().exec(arrayOf(suPath, "-c", "exec 2>&1; $script"))
+            val output = StringBuilder()
+            val reader = Thread {
+                try {
+                    process.inputStream.bufferedReader().useLines { lines ->
+                        lines.forEach { line ->
+                            synchronized(output) { output.append(line).append('\n') }
+                            try { onOutput(line) } catch (_: Exception) { }
+                        }
+                    }
+                } catch (_: Exception) { }
+            }.apply { isDaemon = true; start() }
+            if (!process.waitFor(timeoutSeconds, TimeUnit.SECONDS)) {
+                process.destroy()
+                if (process.isAlive) process.destroyForcibly()
+                reader.join(500)
+                return Pair(124, "Linux command timed out after $timeoutSeconds seconds")
+            }
+            reader.join(1500)
+            Pair(process.exitValue(), synchronized(output) { output.toString() })
+        } catch (e: Exception) {
+            val message = e.message ?: e.toString()
+            try { onOutput("ROOT / LAUNCH ERROR: $message") } catch (_: Exception) { }
+            Pair(126, message)
+        }
+    }
+
+    private fun resolveSu(): String {
+        val candidates = listOf("/system/bin/su", "/system/xbin/su", "/sbin/su", "/debug_ramdisk/su", "/data/adb/magisk/su", "/data/adb/ksu/bin/su")
+        return candidates.firstOrNull { File(it).canExecute() } ?: "su"
+    }
+
+    private fun quote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
+}
+}1"; R="${'
+            test -x "${'$'}R/bin/sh" || { echo "Linux rootfs is missing /bin/sh: ${'$'}R"; exit 127; }
+            mkdir -p "${'$'}R/dev" "${'$'}R/proc" "${'$'}R/sys" "${'$'}R/run" "${'$'}R/tmp"
+            "${'$'}BB" mount -t tmpfs -o mode=755,nosuid tmpfs "${'$'}R/dev"
+            for spec in "null 1 3" "zero 1 5" "full 1 7" "random 1 8" "urandom 1 9" "tty 5 0"; do
+                set -- ${'$'}spec
+                "${'$'}BB" mknod "${'$'}R/dev/${'$'}1" c "${'$'}2" "${'$'}3"
+                chmod 666 "${'$'}R/dev/${'$'}1"
+                "${'$'}BB" mount --bind "/dev/${'$'}1" "${'$'}R/dev/${'$'}1"
+            done
+            mkdir -p "${'$'}R/dev/pts" "${'$'}R/dev/shm"
+            "${'$'}BB" mount -t devpts -o newinstance,ptmxmode=0666,mode=0620 devpts "${'$'}R/dev/pts"
+            ln -sf pts/ptmx "${'$'}R/dev/ptmx"
+            "${'$'}BB" mount -t tmpfs -o mode=1777,nosuid,nodev tmpfs "${'$'}R/dev/shm"
+            ln -sf /proc/self/fd "${'$'}R/dev/fd"
+            ln -sf /proc/self/fd/0 "${'$'}R/dev/stdin"
+            ln -sf /proc/self/fd/1 "${'$'}R/dev/stdout"
+            ln -sf /proc/self/fd/2 "${'$'}R/dev/stderr"
+            "${'$'}BB" mount -t proc proc "${'$'}R/proc"
+            "${'$'}BB" mount -t sysfs sysfs "${'$'}R/sys"
+            HOST_SOCKET="${'$'}4"
+            mkdir -p "${'$'}R/tmp/.X11-unix"
+            [ -S "${'$'}HOST_SOCKET" ] || { echo "MT-Desk X11 socket is missing: ${'$'}HOST_SOCKET"; exit 78; }
+            rm -f "${'$'}R/tmp/.X11-unix/X0"
+            : > "${'$'}R/tmp/.X11-unix/X0"
+            "${'$'}BB" mount --bind "${'$'}HOST_SOCKET" "${'$'}R/tmp/.X11-unix/X0"
+            exec chroot "${'$'}R" /bin/sh -c 'export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; export HOME=/root USER=root LOGNAME=root DISPLAY=:0; unset WAYLAND_DISPLAY; exec /bin/sh -c "${'$'}1"' _ "${'$'}CMD"
+        """.trimIndent()
+        val script = """
+            PATH=/system/bin:/system/xbin:/sbin:/data/adb/magisk:/vendor/bin:/product/bin:${'$'}PATH
+            export PATH
+            BB='$bbPath'
+            if [ ! -x "${'$'}BB" ]; then BB=${'$'}(command -v busybox) || exit 126; fi
+            exec unshare -m /system/bin/sh -c ${quote(inner)} _ "${'$'}BB" ${quote(rootPath)} ${quote(command)} ${quote("/data/user/0/com.mt.desktop/files/tmp/.X11-unix/X0")}
+        """.trimIndent()
+        return try {
+            val suPath = resolveSu()
+            onOutput("Requesting root authorization through Magisk…")
+            onOutput("Starting isolated Linux command for $id…")
+            val process = Runtime.getRuntime().exec(arrayOf(suPath, "-c", "exec 2>&1; $script"))
+            val output = StringBuilder()
+            val reader = Thread {
+                try {
+                    process.inputStream.bufferedReader().useLines { lines ->
+                        lines.forEach { line ->
+                            synchronized(output) { output.append(line).append('\n') }
+                            try { onOutput(line) } catch (_: Exception) { }
+                        }
+                    }
+                } catch (_: Exception) { }
+            }.apply { isDaemon = true; start() }
+            if (!process.waitFor(timeoutSeconds, TimeUnit.SECONDS)) {
+                process.destroy()
+                if (process.isAlive) process.destroyForcibly()
+                reader.join(500)
+                return Pair(124, "Linux command timed out after $timeoutSeconds seconds")
+            }
+            reader.join(1500)
+            Pair(process.exitValue(), synchronized(output) { output.toString() })
+        } catch (e: Exception) {
+            val message = e.message ?: e.toString()
+            try { onOutput("ROOT / LAUNCH ERROR: $message") } catch (_: Exception) { }
+            Pair(126, message)
+        }
+    }
+
+    private fun resolveSu(): String {
+        val candidates = listOf("/system/bin/su", "/system/xbin/su", "/sbin/su", "/debug_ramdisk/su", "/data/adb/magisk/su", "/data/adb/ksu/bin/su")
+        return candidates.firstOrNull { File(it).canExecute() } ?: "su"
+    }
+
+    private fun quote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
+}
+}2"; CMD="${'
+            test -x "${'$'}R/bin/sh" || { echo "Linux rootfs is missing /bin/sh: ${'$'}R"; exit 127; }
+            mkdir -p "${'$'}R/dev" "${'$'}R/proc" "${'$'}R/sys" "${'$'}R/run" "${'$'}R/tmp"
+            "${'$'}BB" mount -t tmpfs -o mode=755,nosuid tmpfs "${'$'}R/dev"
+            for spec in "null 1 3" "zero 1 5" "full 1 7" "random 1 8" "urandom 1 9" "tty 5 0"; do
+                set -- ${'$'}spec
+                "${'$'}BB" mknod "${'$'}R/dev/${'$'}1" c "${'$'}2" "${'$'}3"
+                chmod 666 "${'$'}R/dev/${'$'}1"
+                "${'$'}BB" mount --bind "/dev/${'$'}1" "${'$'}R/dev/${'$'}1"
+            done
+            mkdir -p "${'$'}R/dev/pts" "${'$'}R/dev/shm"
+            "${'$'}BB" mount -t devpts -o newinstance,ptmxmode=0666,mode=0620 devpts "${'$'}R/dev/pts"
+            ln -sf pts/ptmx "${'$'}R/dev/ptmx"
+            "${'$'}BB" mount -t tmpfs -o mode=1777,nosuid,nodev tmpfs "${'$'}R/dev/shm"
+            ln -sf /proc/self/fd "${'$'}R/dev/fd"
+            ln -sf /proc/self/fd/0 "${'$'}R/dev/stdin"
+            ln -sf /proc/self/fd/1 "${'$'}R/dev/stdout"
+            ln -sf /proc/self/fd/2 "${'$'}R/dev/stderr"
+            "${'$'}BB" mount -t proc proc "${'$'}R/proc"
+            "${'$'}BB" mount -t sysfs sysfs "${'$'}R/sys"
+            HOST_SOCKET="${'$'}4"
+            mkdir -p "${'$'}R/tmp/.X11-unix"
+            [ -S "${'$'}HOST_SOCKET" ] || { echo "MT-Desk X11 socket is missing: ${'$'}HOST_SOCKET"; exit 78; }
+            rm -f "${'$'}R/tmp/.X11-unix/X0"
+            : > "${'$'}R/tmp/.X11-unix/X0"
+            "${'$'}BB" mount --bind "${'$'}HOST_SOCKET" "${'$'}R/tmp/.X11-unix/X0"
+            exec chroot "${'$'}R" /bin/sh -c 'export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; export HOME=/root USER=root LOGNAME=root DISPLAY=:0; unset WAYLAND_DISPLAY; exec /bin/sh -c "${'$'}1"' _ "${'$'}CMD"
+        """.trimIndent()
+        val script = """
+            PATH=/system/bin:/system/xbin:/sbin:/data/adb/magisk:/vendor/bin:/product/bin:${'$'}PATH
+            export PATH
+            BB='$bbPath'
+            if [ ! -x "${'$'}BB" ]; then BB=${'$'}(command -v busybox) || exit 126; fi
+            exec unshare -m /system/bin/sh -c ${quote(inner)} _ "${'$'}BB" ${quote(rootPath)} ${quote(command)} ${quote("/data/user/0/com.mt.desktop/files/tmp/.X11-unix/X0")}
+        """.trimIndent()
+        return try {
+            val suPath = resolveSu()
+            onOutput("Requesting root authorization through Magisk…")
+            onOutput("Starting isolated Linux command for $id…")
+            val process = Runtime.getRuntime().exec(arrayOf(suPath, "-c", "exec 2>&1; $script"))
+            val output = StringBuilder()
+            val reader = Thread {
+                try {
+                    process.inputStream.bufferedReader().useLines { lines ->
+                        lines.forEach { line ->
+                            synchronized(output) { output.append(line).append('\n') }
+                            try { onOutput(line) } catch (_: Exception) { }
+                        }
+                    }
+                } catch (_: Exception) { }
+            }.apply { isDaemon = true; start() }
+            if (!process.waitFor(timeoutSeconds, TimeUnit.SECONDS)) {
+                process.destroy()
+                if (process.isAlive) process.destroyForcibly()
+                reader.join(500)
+                return Pair(124, "Linux command timed out after $timeoutSeconds seconds")
+            }
+            reader.join(1500)
+            Pair(process.exitValue(), synchronized(output) { output.toString() })
+        } catch (e: Exception) {
+            val message = e.message ?: e.toString()
+            try { onOutput("ROOT / LAUNCH ERROR: $message") } catch (_: Exception) { }
+            Pair(126, message)
+        }
+    }
+
+    private fun resolveSu(): String {
+        val candidates = listOf("/system/bin/su", "/system/xbin/su", "/sbin/su", "/debug_ramdisk/su", "/data/adb/magisk/su", "/data/adb/ksu/bin/su")
+        return candidates.firstOrNull { File(it).canExecute() } ?: "su"
+    }
+
+    private fun quote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
+}
+}3"; HOST_SOCKET="${'
+            test -x "${'$'}R/bin/sh" || { echo "Linux rootfs is missing /bin/sh: ${'$'}R"; exit 127; }
+            mkdir -p "${'$'}R/dev" "${'$'}R/proc" "${'$'}R/sys" "${'$'}R/run" "${'$'}R/tmp"
+            "${'$'}BB" mount -t tmpfs -o mode=755,nosuid tmpfs "${'$'}R/dev"
+            for spec in "null 1 3" "zero 1 5" "full 1 7" "random 1 8" "urandom 1 9" "tty 5 0"; do
+                set -- ${'$'}spec
+                "${'$'}BB" mknod "${'$'}R/dev/${'$'}1" c "${'$'}2" "${'$'}3"
+                chmod 666 "${'$'}R/dev/${'$'}1"
+                "${'$'}BB" mount --bind "/dev/${'$'}1" "${'$'}R/dev/${'$'}1"
+            done
+            mkdir -p "${'$'}R/dev/pts" "${'$'}R/dev/shm"
+            "${'$'}BB" mount -t devpts -o newinstance,ptmxmode=0666,mode=0620 devpts "${'$'}R/dev/pts"
+            ln -sf pts/ptmx "${'$'}R/dev/ptmx"
+            "${'$'}BB" mount -t tmpfs -o mode=1777,nosuid,nodev tmpfs "${'$'}R/dev/shm"
+            ln -sf /proc/self/fd "${'$'}R/dev/fd"
+            ln -sf /proc/self/fd/0 "${'$'}R/dev/stdin"
+            ln -sf /proc/self/fd/1 "${'$'}R/dev/stdout"
+            ln -sf /proc/self/fd/2 "${'$'}R/dev/stderr"
+            "${'$'}BB" mount -t proc proc "${'$'}R/proc"
+            "${'$'}BB" mount -t sysfs sysfs "${'$'}R/sys"
+            HOST_SOCKET="${'$'}4"
+            mkdir -p "${'$'}R/tmp/.X11-unix"
+            [ -S "${'$'}HOST_SOCKET" ] || { echo "MT-Desk X11 socket is missing: ${'$'}HOST_SOCKET"; exit 78; }
+            rm -f "${'$'}R/tmp/.X11-unix/X0"
+            : > "${'$'}R/tmp/.X11-unix/X0"
+            "${'$'}BB" mount --bind "${'$'}HOST_SOCKET" "${'$'}R/tmp/.X11-unix/X0"
+            exec chroot "${'$'}R" /bin/sh -c 'export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; export HOME=/root USER=root LOGNAME=root DISPLAY=:0; unset WAYLAND_DISPLAY; exec /bin/sh -c "${'$'}1"' _ "${'$'}CMD"
+        """.trimIndent()
+        val script = """
+            PATH=/system/bin:/system/xbin:/sbin:/data/adb/magisk:/vendor/bin:/product/bin:${'$'}PATH
+            export PATH
+            BB='$bbPath'
+            if [ ! -x "${'$'}BB" ]; then BB=${'$'}(command -v busybox) || exit 126; fi
+            exec unshare -m /system/bin/sh -c ${quote(inner)} _ "${'$'}BB" ${quote(rootPath)} ${quote(command)} ${quote("/data/user/0/com.mt.desktop/files/tmp/.X11-unix/X0")}
+        """.trimIndent()
+        return try {
+            val suPath = resolveSu()
+            onOutput("Requesting root authorization through Magisk…")
+            onOutput("Starting isolated Linux command for $id…")
+            val process = Runtime.getRuntime().exec(arrayOf(suPath, "-c", "exec 2>&1; $script"))
+            val output = StringBuilder()
+            val reader = Thread {
+                try {
+                    process.inputStream.bufferedReader().useLines { lines ->
+                        lines.forEach { line ->
+                            synchronized(output) { output.append(line).append('\n') }
+                            try { onOutput(line) } catch (_: Exception) { }
+                        }
+                    }
+                } catch (_: Exception) { }
+            }.apply { isDaemon = true; start() }
+            if (!process.waitFor(timeoutSeconds, TimeUnit.SECONDS)) {
+                process.destroy()
+                if (process.isAlive) process.destroyForcibly()
+                reader.join(500)
+                return Pair(124, "Linux command timed out after $timeoutSeconds seconds")
+            }
+            reader.join(1500)
+            Pair(process.exitValue(), synchronized(output) { output.toString() })
+        } catch (e: Exception) {
+            val message = e.message ?: e.toString()
+            try { onOutput("ROOT / LAUNCH ERROR: $message") } catch (_: Exception) { }
+            Pair(126, message)
+        }
+    }
+
+    private fun resolveSu(): String {
+        val candidates = listOf("/system/bin/su", "/system/xbin/su", "/sbin/su", "/debug_ramdisk/su", "/data/adb/magisk/su", "/data/adb/ksu/bin/su")
+        return candidates.firstOrNull { File(it).canExecute() } ?: "su"
+    }
+
+    private fun quote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
+}
+}4"
+            # Save argument 4 before the device-node loop uses set -- for each spec.
+            "${'
+            test -x "${'$'}R/bin/sh" || { echo "Linux rootfs is missing /bin/sh: ${'$'}R"; exit 127; }
+            mkdir -p "${'$'}R/dev" "${'$'}R/proc" "${'$'}R/sys" "${'$'}R/run" "${'$'}R/tmp"
+            "${'$'}BB" mount -t tmpfs -o mode=755,nosuid tmpfs "${'$'}R/dev"
+            for spec in "null 1 3" "zero 1 5" "full 1 7" "random 1 8" "urandom 1 9" "tty 5 0"; do
+                set -- ${'$'}spec
+                "${'$'}BB" mknod "${'$'}R/dev/${'$'}1" c "${'$'}2" "${'$'}3"
+                chmod 666 "${'$'}R/dev/${'$'}1"
+                "${'$'}BB" mount --bind "/dev/${'$'}1" "${'$'}R/dev/${'$'}1"
+            done
+            mkdir -p "${'$'}R/dev/pts" "${'$'}R/dev/shm"
+            "${'$'}BB" mount -t devpts -o newinstance,ptmxmode=0666,mode=0620 devpts "${'$'}R/dev/pts"
+            ln -sf pts/ptmx "${'$'}R/dev/ptmx"
+            "${'$'}BB" mount -t tmpfs -o mode=1777,nosuid,nodev tmpfs "${'$'}R/dev/shm"
+            ln -sf /proc/self/fd "${'$'}R/dev/fd"
+            ln -sf /proc/self/fd/0 "${'$'}R/dev/stdin"
+            ln -sf /proc/self/fd/1 "${'$'}R/dev/stdout"
+            ln -sf /proc/self/fd/2 "${'$'}R/dev/stderr"
+            "${'$'}BB" mount -t proc proc "${'$'}R/proc"
+            "${'$'}BB" mount -t sysfs sysfs "${'$'}R/sys"
+            HOST_SOCKET="${'$'}4"
+            mkdir -p "${'$'}R/tmp/.X11-unix"
+            [ -S "${'$'}HOST_SOCKET" ] || { echo "MT-Desk X11 socket is missing: ${'$'}HOST_SOCKET"; exit 78; }
+            rm -f "${'$'}R/tmp/.X11-unix/X0"
+            : > "${'$'}R/tmp/.X11-unix/X0"
+            "${'$'}BB" mount --bind "${'$'}HOST_SOCKET" "${'$'}R/tmp/.X11-unix/X0"
+            exec chroot "${'$'}R" /bin/sh -c 'export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; export HOME=/root USER=root LOGNAME=root DISPLAY=:0; unset WAYLAND_DISPLAY; exec /bin/sh -c "${'$'}1"' _ "${'$'}CMD"
+        """.trimIndent()
+        val script = """
+            PATH=/system/bin:/system/xbin:/sbin:/data/adb/magisk:/vendor/bin:/product/bin:${'$'}PATH
+            export PATH
+            BB='$bbPath'
+            if [ ! -x "${'$'}BB" ]; then BB=${'$'}(command -v busybox) || exit 126; fi
+            exec unshare -m /system/bin/sh -c ${quote(inner)} _ "${'$'}BB" ${quote(rootPath)} ${quote(command)} ${quote("/data/user/0/com.mt.desktop/files/tmp/.X11-unix/X0")}
+        """.trimIndent()
+        return try {
+            val suPath = resolveSu()
+            onOutput("Requesting root authorization through Magisk…")
+            onOutput("Starting isolated Linux command for $id…")
+            val process = Runtime.getRuntime().exec(arrayOf(suPath, "-c", "exec 2>&1; $script"))
+            val output = StringBuilder()
+            val reader = Thread {
+                try {
+                    process.inputStream.bufferedReader().useLines { lines ->
+                        lines.forEach { line ->
+                            synchronized(output) { output.append(line).append('\n') }
+                            try { onOutput(line) } catch (_: Exception) { }
+                        }
+                    }
+                } catch (_: Exception) { }
+            }.apply { isDaemon = true; start() }
+            if (!process.waitFor(timeoutSeconds, TimeUnit.SECONDS)) {
+                process.destroy()
+                if (process.isAlive) process.destroyForcibly()
+                reader.join(500)
+                return Pair(124, "Linux command timed out after $timeoutSeconds seconds")
+            }
+            reader.join(1500)
+            Pair(process.exitValue(), synchronized(output) { output.toString() })
+        } catch (e: Exception) {
+            val message = e.message ?: e.toString()
+            try { onOutput("ROOT / LAUNCH ERROR: $message") } catch (_: Exception) { }
+            Pair(126, message)
+        }
+    }
+
+    private fun resolveSu(): String {
+        val candidates = listOf("/system/bin/su", "/system/xbin/su", "/sbin/su", "/debug_ramdisk/su", "/data/adb/magisk/su", "/data/adb/ksu/bin/su")
+        return candidates.firstOrNull { File(it).canExecute() } ?: "su"
+    }
+
+    private fun quote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
+}
+}BB" mount --make-rprivate /
             test -x "${'$'}R/bin/sh" || { echo "Linux rootfs is missing /bin/sh: ${'$'}R"; exit 127; }
             mkdir -p "${'$'}R/dev" "${'$'}R/proc" "${'$'}R/sys" "${'$'}R/run" "${'$'}R/tmp"
             "${'$'}BB" mount -t tmpfs -o mode=755,nosuid tmpfs "${'$'}R/dev"
