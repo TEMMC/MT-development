@@ -120,7 +120,7 @@ class LockSecurityActivity : Activity() {
                 setPadding(0, 0, 0, dp(8))
             }
             content.addView(patternLabel)
-            content.addView(PatternInputView { value ->
+            content.addView(PatternInputView(this) { value ->
                 pattern.clear(); pattern.append(value)
                 patternLabel.text = "Pattern: " + "● ".repeat(pattern.length)
             }, LinearLayout.LayoutParams(dp(236), dp(236)))
@@ -169,7 +169,7 @@ class LockSecurityActivity : Activity() {
                 setPadding(0, 0, 0, dp(8))
             }
             content.addView(patternLabel)
-            content.addView(PatternInputView { value ->
+            content.addView(PatternInputView(this) { value ->
                 pattern.clear(); pattern.append(value)
                 patternLabel.text = "Pattern: " + "● ".repeat(pattern.length)
             }, LinearLayout.LayoutParams(dp(236), dp(236)))
