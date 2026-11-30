@@ -166,24 +166,17 @@ class DistroCatalogActivity : Activity() {
     }
 
     private fun launchTerminal(id: String) {
-        status.text = "Launching GNOME Terminal…"
-        Thread {
-            val result = LinuxDistroLauncher.launchGnomeTerminal(id)
-            runOnUiThread {
-                if (result.first == 0) {
-                    prefs.edit().putString("active_distro", id).apply()
-                    Toast.makeText(this, "GNOME Terminal launch requested. A compatible X11 or Wayland session is required.", Toast.LENGTH_LONG).show()
-                    finish()
-                } else {
-                    showCatalogue()
-                    AlertDialog.Builder(this).setTitle("GNOME Terminal could not start")
-                        .setMessage(result.second.take(1800).ifBlank {
-                            "The application did not remain running. Check that the Linux graphics session and display connection are available."
-                        })
-                        .setPositiveButton("OK", null).show()
-                }
-            }
-        }.apply { isDaemon = true; start() }
+        status.text = "Starting the MT-Desk X11 display…"
+        try {
+            val display = android.content.Intent(this, LinuxDisplayHostActivity::class.java)
+                .putExtra(LinuxDisplayHostActivity.EXTRA_DISTRO, id)
+            prefs.edit().putString("active_distro", id).apply()
+            startActivity(display)
+        } catch (error: Throwable) {
+            AlertDialog.Builder(this).setTitle("Could not start Linux display")
+                .setMessage(error.message ?: error.toString())
+                .setPositiveButton("OK", null).show()
+        }
     }
 
     private fun installGnomeTerminal(d: Distro) {
