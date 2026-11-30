@@ -41,6 +41,13 @@ android {
         }
     }
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" } }
+    sourceSets {
+        getByName("main") {
+            // Reuse the exact Termux:X11 native server shipped by the MT-OS host app.
+            jniLibs.srcDir("../app/src/main/xlorie-upstream")
+        }
+    }
+    buildFeatures { aidl = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -54,5 +61,6 @@ dependencies {
     // Embedded Wayland compositor and the same shared Android-hosted graphics transport.
     implementation(project(":wayland-runtime"))
     implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.annotation:annotation:1.8.0")
     implementation("org.tukaani:xz:1.10")
 }
