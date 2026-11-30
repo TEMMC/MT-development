@@ -214,6 +214,8 @@ class GnomeHomeActivity : Activity() {
         }
     }
 
+    private fun workspacePrefKey(base: String, workspace: Int = activeWorkspace): String = "workspace_${workspace}_${base}"
+
     private fun buildDesktop() {
         desktop = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -238,7 +240,7 @@ class GnomeHomeActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), 0, 0, 0)
         }, LinearLayout.LayoutParams(0, -1, 1f))
         val workspace = Button(this).apply {
-            text = "Workspace $activeWorkspace"; isAllCaps = false; textSize = 10f
+            text = prefs.getString(workspacePrefKey("name"), "Workspace $activeWorkspace") ?: "Workspace $activeWorkspace"; isAllCaps = false; textSize = 10f
             setTextColor(Color.WHITE); background = rounded(Color.TRANSPARENT, 8)
             setOnClickListener { showWorkspaceSwitcher() }
         }
@@ -266,7 +268,7 @@ class GnomeHomeActivity : Activity() {
             setPadding(dp(8), dp(10), dp(8), dp(8))
         }
         val section = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        section.addView(label("Workspace", 16, Color.WHITE, true), LinearLayout.LayoutParams(0, -2, 1f))
+        section.addView(label(prefs.getString(workspacePrefKey("name"), "Workspace $activeWorkspace") ?: "Workspace $activeWorkspace", 16, Color.WHITE, true), LinearLayout.LayoutParams(0, -2, 1f))
         section.addView(Button(this).apply {
             text = "＋ Add to desktop"; isAllCaps = false; textSize = 10f
             setTextColor(Color.WHITE); background = rounded(Color.argb(175, 36, 48, 68), 9)
@@ -275,8 +277,8 @@ class GnomeHomeActivity : Activity() {
         surface.addView(section)
         val showAndroidApps = prefs.getBoolean("show_android_apps", true)
         val showLinuxApps = prefs.getBoolean("show_linux_apps", true)
-        val shortcuts = prefs.getStringSet("desktop_shortcuts", emptySet()) ?: emptySet()
-        val hidden = prefs.getStringSet("hidden_desktop_shortcuts", emptySet()) ?: emptySet()
+        val shortcuts = prefs.getStringSet(workspacePrefKey("desktop_shortcuts"), emptySet()) ?: emptySet()
+        val hidden = prefs.getStringSet(workspacePrefKey("hidden_desktop_shortcuts"), emptySet()) ?: emptySet()
         appGrid = GridLayout(this).apply {
             columnCount = prefs.getInt("desktop_columns", if (resources.configuration.screenWidthDp >= 700) 6 else 4).coerceIn(3, 8)
         }
@@ -439,7 +441,7 @@ class GnomeHomeActivity : Activity() {
             .setMessage("\"$title\" will be removed from this desktop only. The installed app is not uninstalled.")
             .setNegativeButton("Cancel", null).setPositiveButton("Remove") { _, _ ->
                 val hidden = (prefs.getStringSet("hidden_desktop_shortcuts", emptySet()) ?: emptySet()).toMutableSet()
-                hidden.add(key); prefs.edit().putStringSet("hidden_desktop_shortcuts", hidden).apply(); buildDesktop()
+                hidden.add(key); prefs.edit().putStringSet(workspacePrefKey("hidden_desktop_shortcuts"), hidden).apply(); buildDesktop()
             }.show()
     }
 
@@ -527,7 +529,7 @@ class GnomeHomeActivity : Activity() {
         shortcuts.add(entry.key)
         val hidden = (prefs.getStringSet("hidden_desktop_shortcuts", emptySet()) ?: emptySet()).toMutableSet()
         hidden.remove(entry.key)
-        prefs.edit().putStringSet("desktop_shortcuts", shortcuts).putStringSet("hidden_desktop_shortcuts", hidden).apply()
+        prefs.edit().putStringSet(workspacePrefKey("desktop_shortcuts"), shortcuts).putStringSet(workspacePrefKey("hidden_desktop_shortcuts"), hidden).apply()
         buildDesktop()
         toast("${entry.name} added to desktop")
     }
@@ -744,20 +746,20 @@ class GnomeHomeActivity : Activity() {
             wallpaperName = prefs.getString("workspace_${activeWorkspace}_wallpaper", "Aurora") ?: "Aurora"
             prefs.edit().putInt("active_workspace", activeWorkspace).apply()
             buildDesktop()
-            Toast.makeText(this, "Workspace " + activeWorkspace + " selected", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, (prefs.getString(workspacePrefKey("name"), "Workspace $activeWorkspace") ?: "Workspace $activeWorkspace") + " selected", Toast.LENGTH_SHORT).show()
         }.setNeutralButton("Rename") { _, _ -> renameWorkspace() }
             .setPositiveButton("Wallpaper") { _, _ -> chooseWorkspaceWallpaper() }.show()
     }
 
     private fun renameWorkspace() {
-        val choices = (1..4).map { "Workspace " + it }.toTypedArray()
+        val choices = (1..4).map { index -> prefs.getString("workspace_${index}_name", "Workspace $index") ?: "Workspace $index" }.toTypedArray()
         AlertDialog.Builder(this).setTitle("Rename which workspace?").setItems(choices) { _, which ->
             val index = which + 1
             val input = EditText(this).apply { setText(prefs.getString("workspace_${index}_name", "Workspace $index")) }
             AlertDialog.Builder(this).setTitle("Workspace name").setView(input)
                 .setNegativeButton("Cancel", null).setPositiveButton("Save") { _, _ ->
                     val name = input.text.toString().trim().take(32)
-                    if (name.isNotEmpty()) prefs.edit().putString("workspace_${index}_name", name).apply()
+                    if (name.isNotEmpty()) { prefs.edit().putString("workspace_${index}_name", name).apply(); if (index == activeWorkspace) buildDesktop() }
                 }.show()
         }.show()
     }
