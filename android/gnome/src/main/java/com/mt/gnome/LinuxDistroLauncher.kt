@@ -118,7 +118,7 @@ internal object LinuxDistroLauncher {
                 try {
                     process.inputStream.bufferedReader().useLines { lines ->
                         lines.forEach { line ->
-                            synchronized(output) { output.append(line).append('\\n') }
+                            synchronized(output) { output.append(line).append('\n') }
                             try { onOutput(line) } catch (_: Exception) { }
                         }
                     }
