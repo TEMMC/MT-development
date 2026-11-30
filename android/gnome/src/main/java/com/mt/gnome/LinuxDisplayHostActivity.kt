@@ -79,6 +79,16 @@ class LinuxDisplayHostActivity : Activity() {
     private fun launchLinuxTerminal() {
         if (!launched.compareAndSet(false, true)) return
         Thread {
+            val socket = File(filesDir, "tmp/.X11-unix/X0")
+            var attempts = 0
+            while (!socket.exists() && attempts < 40) {
+                try { Thread.sleep(250) } catch (_: InterruptedException) { break }
+                attempts++
+            }
+            if (!socket.exists()) {
+                runOnUiThread { showFailure("X11 server reported ready but did not create its Unix socket: ${socket.absolutePath}") }
+                return@Thread
+            }
             val result = LinuxDistroLauncher.launchGnomeTerminal(distro)
             runOnUiThread {
                 if (result.first != 0) showFailure(result.second.ifBlank { "Linux GUI application failed to launch (exit ${result.first})." })
