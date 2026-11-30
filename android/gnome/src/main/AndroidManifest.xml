@@ -12,7 +12,7 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <application
         android:allowBackup="true"
-        android:label="MT-GNOME"
+        android:label="MT-Desk"
         android:icon="@drawable/ic_mt_gnome"
         android:roundIcon="@drawable/ic_mt_gnome"
         android:theme="@style/Theme.MTGnome"
@@ -20,7 +20,7 @@
         android:resizeableActivity="true">
         <receiver
             android:name=".MTGNOMEDeviceAdminReceiver"
-            android:label="MT-GNOME device lock"
+            android:label="MT-Desk device lock"
             android:description="@string/device_admin_description"
             android:permission="android.permission.BIND_DEVICE_ADMIN"
             android:exported="true">
@@ -35,7 +35,7 @@
         <service android:name=".PointerOverlayService" android:exported="false" />
         <service
             android:name=".MTGNOMEAccessibilityService"
-            android:label="MT-GNOME Pointer"
+            android:label="MT-Desk Pointer"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
             android:exported="true">
             <intent-filter>
