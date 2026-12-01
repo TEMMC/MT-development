@@ -433,7 +433,7 @@ class GnomeHomeActivity : Activity() {
                         .setPositiveButton("OK", null).show()
                 }
             }
-        }.apply { isDaemon = true; name = "MT-GNOME-LinuxAppLaunch"; start() }
+        }.apply { isDaemon = true; name = "MT-Desk-LinuxAppLaunch"; start() }
     }
 
     private fun confirmRemoveShortcut(key: String, title: String) {
@@ -447,7 +447,7 @@ class GnomeHomeActivity : Activity() {
 
     private fun showDesktopMenu(anchor: View) {
         val items = arrayOf("Applications", "Terminal", "Files", "Desktop settings", "Refresh Linux apps", "Workspaces", "Linux graphics diagnostics", "System settings")
-        AlertDialog.Builder(this).setTitle("MT-GNOME").setItems(items) { _, which ->
+        AlertDialog.Builder(this).setTitle("MT-Desk").setItems(items) { _, which ->
             when (which) {
                 0 -> showApplicationDrawer()
                 1 -> openTerminalWindow()
@@ -950,9 +950,9 @@ class GnomeHomeActivity : Activity() {
         desktop.postDelayed({
             if (isFinishing || isDestroyed) return@postDelayed
             AlertDialog.Builder(this)
-                .setTitle("Set up MT-GNOME desktop")
+                .setTitle("Set up MT-Desk desktop")
                 .setMessage(
-                    "MT-GNOME does not need ordinary Android runtime permissions for its current features. " +
+                    "MT-Desk does not need ordinary Android runtime permissions for its current features. " +
                     "To enable Linux-style floating app windows, it needs your approval for root access in Magisk. " +
                     "Android/Samsung still controls each app's actual window frame and may restrict freeform mode."
                 )
@@ -980,8 +980,8 @@ class GnomeHomeActivity : Activity() {
                     .setTitle(if (success) "Desktop window mode enabled" else "Root access required")
                     .setMessage(
                         if (success) "Android accepted the freeform/resizable window settings. " +
-                            "Open apps from MT-GNOME to try floating windows. Samsung firmware may still restrict some apps."
-                        else "Approve MT-GNOME in the Magisk prompt, then try again.\n\n$result"
+                            "Open apps from MT-Desk to try floating windows. Samsung firmware may still restrict some apps."
+                        else "Approve MT-Desk in the Magisk prompt, then try again.\n\n$result"
                     )
                     .setPositiveButton("OK", null)
                     .show()
@@ -994,7 +994,7 @@ class GnomeHomeActivity : Activity() {
         val dialog = Dialog(this)
         val root = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; background=rounded(Color.rgb(27,29,38),20); setPadding(dp(16),dp(14),dp(16),dp(14)) }
         val heading = LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; background=rounded(Color.rgb(35,39,52),12); setPadding(dp(10),dp(5),dp(8),dp(5)) }
-        val titleText = label("MT-GNOME Settings",17,Color.WHITE,true)
+        val titleText = label("MT-Desk Settings",17,Color.WHITE,true)
         heading.addView(titleText,LinearLayout.LayoutParams(0,dp(40),1f))
         var minimized = false
         var maximized = false
@@ -1015,7 +1015,7 @@ class GnomeHomeActivity : Activity() {
                 footer.visibility = View.VISIBLE
                 root.getChildAt(1).visibility = View.VISIBLE
                 dialog.window?.setLayout(savedWidth,savedHeight)
-                titleText.text = "MT-GNOME Settings"
+                titleText.text = "MT-Desk Settings"
             }
         }
         minimizeButton.setOnClickListener {
@@ -1027,7 +1027,7 @@ class GnomeHomeActivity : Activity() {
                 footer.visibility = View.GONE
                 root.getChildAt(1).visibility = View.GONE
                 dialog.window?.setLayout(dp(260),dp(58))
-                titleText.text = "MT-GNOME Settings  ·  minimized"
+                titleText.text = "MT-Desk Settings  ·  minimized"
             } else restoreSettings()
         }
         maximizeButton.setOnClickListener {
@@ -1160,15 +1160,15 @@ class GnomeHomeActivity : Activity() {
                 } else {
                     startService(Intent(this, PointerOverlayService::class.java))
                     if (!MTGNOMEAccessibilityService.isConnected()) {
-                        AlertDialog.Builder(this).setTitle("Enable MT-GNOME Pointer")
-                            .setMessage("Android must enable MT-GNOME Pointer in Accessibility settings before pointer clicks and gestures can be sent to other apps.")
+                        AlertDialog.Builder(this).setTitle("Enable MT-Desk Pointer")
+                            .setMessage("Android must enable MT-Desk Pointer in Accessibility settings before pointer clicks and gestures can be sent to other apps.")
                             .setPositiveButton("Open Accessibility settings") { _, _ -> startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
                             .setNegativeButton("Later", null).show()
                     } else toast("Full-screen mouse enabled — touch anywhere to control the pointer")
                 }
             }
             item("Overlay permission","Allow the dock or pointer to appear above other apps") { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:$packageName"))) }
-            item("Enable MT-GNOME Pointer","Turn on MT-GNOME Pointer under Installed services in Android Accessibility settings") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+            item("Enable MT-Desk Pointer","Turn on MT-Desk Pointer under Installed services in Android Accessibility settings") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
         }
         navItem("App Bar") {
             page("App Bar","Control the desktop dock and its floating toggle")
@@ -1223,15 +1223,15 @@ class GnomeHomeActivity : Activity() {
             }
         }
         navItem("Permissions") {
-            page("Permissions","Grant Android permissions MT-GNOME needs. Android shows each approval screen; the app cannot grant restricted permissions silently.")
-            item("Notification permission","Allow MT-GNOME to post desktop notifications") {
+            page("Permissions","Grant Android permissions MT-Desk needs. Android shows each approval screen; the app cannot grant restricted permissions silently.")
+            item("Notification permission","Allow MT-Desk to post desktop notifications") {
                 if (Build.VERSION.SDK_INT >= 33) {
                     if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7301)
                     else toast("Notification permission is already granted")
                 } else toast("No runtime notification permission is required on this Android version")
             }
             item("Display over other apps","Allow the floating app bar and pointer overlay") { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }
-            item("Accessibility service","Enable MT-GNOME Pointer for pointer clicks and gestures") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+            item("Accessibility service","Enable MT-Desk Pointer for pointer clicks and gestures") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
             item("Usage access","Allow optional app-usage insights through Android's special access screen") {
                 try { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.parse("package:$packageName"))) }
                 catch (_: Exception) { startActivity(Intent(Settings.ACTION_SETTINGS)) }
@@ -1246,7 +1246,7 @@ class GnomeHomeActivity : Activity() {
                     catch (_: Exception) { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
                 } else toast("Battery optimisation exemption is not needed on this Android version")
             }
-            item("App permissions","Review MT-GNOME permissions and special access") { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
+            item("App permissions","Review MT-Desk permissions and special access") { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
         }
         navItem("Windows") {
             page("Windows","Floating app window behaviour")
@@ -1307,7 +1307,7 @@ class GnomeHomeActivity : Activity() {
             renderVisibility()
         }
         navItem("Lock screen") {
-            page("Lock screen", "Protect the MT-GNOME desktop with a password, PIN or pattern. This is an app lock; Android device security remains separate.")
+            page("Lock screen", "Protect the MT-Desk desktop with a password, PIN or pattern. This is an app lock; Android device security remains separate.")
             item("Configure desktop lock", "Choose Password, PIN, Pattern or None. Credentials are stored as salted hashes.") {
                 startActivity(Intent(this, LockSecurityActivity::class.java))
             }
@@ -1332,26 +1332,26 @@ class GnomeHomeActivity : Activity() {
                         d.dismiss(); toast("Screen-off lock delay updated")
                     }.setNegativeButton("Cancel", null).show()
             }
-            item("BusyBox prerequisite","Check whether the BusyBox binary provided by your Magisk module is available to MT-GNOME. BusyBox is needed for the supported root-assisted distribution utility workflow; it does not replace the private mount namespace or make unsafe commands safe.") { checkBusyBox() }
-            item("Notification permission","Allow MT-GNOME to show installation and desktop notifications") {
+            item("BusyBox prerequisite","Check whether the BusyBox binary provided by your Magisk module is available to MT-Desk. BusyBox is needed for the supported root-assisted distribution utility workflow; it does not replace the private mount namespace or make unsafe commands safe.") { checkBusyBox() }
+            item("Notification permission","Allow MT-Desk to show installation and desktop notifications") {
                 if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 8112)
                 else toast("Notification permission is already granted")
             }
             item("Display over other apps","Grant special access for the floating app bar and pointer") { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }
-            item("Accessibility service","Enable MT-GNOME Pointer under Installed services") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+            item("Accessibility service","Enable MT-Desk Pointer under Installed services") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
             item("Android app permissions","Review and grant available runtime permissions") { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
-            item("Battery optimisation","Allow MT-GNOME to keep long-running Linux downloads and package installation active while the screen is off") {
+            item("Battery optimisation","Allow MT-Desk to keep long-running Linux downloads and package installation active while the screen is off") {
                 if (android.os.Build.VERSION.SDK_INT >= 23) {
                     val pm = getSystemService(POWER_SERVICE) as android.os.PowerManager
                     if (!pm.isIgnoringBatteryOptimizations(packageName)) {
                         try { startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))) }
                         catch (_: Exception) { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
-                    } else toast("MT-GNOME is already exempt from battery optimisation")
+                    } else toast("MT-Desk is already exempt from battery optimisation")
                 }
             }
             item("System settings","Open Android settings") { startActivity(Intent(Settings.ACTION_SETTINGS)) }
         }
-        navItem("About") { page("About MT-GNOME","MT-OS desktop shell"); item("Version","0.5.0-alpha") {}; item("Developer","Tinotenda Enock Mapfumo") {}; item("Device","${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}") {} }
+        navItem("About") { page("About MT-Desk","MT-OS desktop shell"); item("Version","0.5.0-alpha") {}; item("Developer","Tinotenda Enock Mapfumo") {}; item("Device","${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}") {} }
         page("Appearance","Wallpaper and desktop presentation")
         footer = Button(this).apply { text="Close settings"; isAllCaps=false; setOnClickListener { dialog.dismiss() } }
         root.addView(footer,LinearLayout.LayoutParams(-1,dp(42)).apply { topMargin=dp(10) })
@@ -1539,7 +1539,7 @@ class GnomeHomeActivity : Activity() {
                             desktop.postDelayed({ updateResolution(); buildDesktop(); renderApps() }, 500)
                         } else {
                             AlertDialog.Builder(this).setTitle("Could not change resolution")
-                                .setMessage("Allow root access to MT-GNOME in Magisk and retry.\n\n$result")
+                                .setMessage("Allow root access to MT-Desk in Magisk and retry.\n\n$result")
                                 .setPositiveButton("OK", null).show()
                         }
                     }
@@ -1548,13 +1548,13 @@ class GnomeHomeActivity : Activity() {
     }
 
     private fun applyOrientationPreference() {
-        // MT-GNOME is designed as a landscape-first desktop. Keep the launcher
+        // MT-Desk is designed as a landscape-first desktop. Keep the launcher
         // and Android window manager rotation aligned for its child tools too.
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
         Thread {
             val command = "settings put system accelerometer_rotation 0 && settings put system user_rotation 1"
             RootWindowBridge(this).runRoot(command)
-        }.apply { isDaemon = true; name = "MT-GNOME-Orientation"; start() }
+        }.apply { isDaemon = true; name = "MT-Desk-Orientation"; start() }
     }
 
     private fun toggleAppVisibility(key: String) {
@@ -1579,10 +1579,10 @@ class GnomeHomeActivity : Activity() {
             val result = RootWindowBridge(this).runRoot(command)
             runOnUiThread {
                 AlertDialog.Builder(this).setTitle("Magisk BusyBox check")
-                    .setMessage(result.take(2400) + "\n\nBusyBox supplies common shell utilities. MT-GNOME keeps Linux app launches in a private mount namespace with a separate devpts instance; BusyBox is not a security boundary and does not remove the need for isolation.")
+                    .setMessage(result.take(2400) + "\n\nBusyBox supplies common shell utilities. MT-Desk keeps Linux app launches in a private mount namespace with a separate devpts instance; BusyBox is not a security boundary and does not remove the need for isolation.")
                     .setPositiveButton("OK", null).show()
             }
-        }.apply { isDaemon = true; name = "MT-GNOME-BusyBoxCheck"; start() }
+        }.apply { isDaemon = true; name = "MT-Desk-BusyBoxCheck"; start() }
     }
 
     private fun updateRootStatus() {
@@ -1669,7 +1669,7 @@ private class RootWindowBridge(private val activity: Activity) {
                     fallback()
                 }
             }
-        }.apply { isDaemon = true; name = "MT-GNOME-FreeformLaunch"; start() }
+        }.apply { isDaemon = true; name = "MT-Desk-FreeformLaunch"; start() }
     }
 
     fun runRoot(command: String): String = try {
