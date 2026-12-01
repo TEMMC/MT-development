@@ -42,7 +42,7 @@ class DesktopToolsActivity : Activity() {
             setBackgroundColor(Color.rgb(17, 20, 29))
         }
         val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        header.addView(text("MT-GNOME Desktop Tools", 19, Color.WHITE, true), LinearLayout.LayoutParams(0, dp(48), 1f))
+        header.addView(text("MT-Desk Desktop Tools", 19, Color.WHITE, true), LinearLayout.LayoutParams(0, dp(48), 1f))
         header.addView(button("Close") { finish() })
         root.addView(header)
         val scroll = ScrollView(this)
@@ -50,7 +50,7 @@ class DesktopToolsActivity : Activity() {
         scroll.addView(body)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
-        // Keep the tools hub inside the MT-GNOME desktop as a resizable-style
+        // Keep the tools hub inside the MT-Desk desktop as a resizable-style
         // application window rather than taking over the entire Android screen.
         window.setBackgroundDrawableResource(android.R.color.transparent)
         window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
@@ -73,7 +73,7 @@ class DesktopToolsActivity : Activity() {
         })
         refreshMonitor()
 
-        section("Security & lock screen", "Default: no password. MT-GNOME does not require a PIN, pattern or password. You can optionally add an Android screen lock at any time; credentials stay with Android.")
+        section("Security & lock screen", "Default: no password. MT-Desk does not require a PIN, pattern or password. You can optionally add an Android screen lock at any time; credentials stay with Android.")
         row(button("No password · default") { configureNoScreenLock() },
             button("Choose PIN") { configureScreenLock("PIN") },
             button("Choose pattern") { configureScreenLock("pattern") })
@@ -95,7 +95,7 @@ class DesktopToolsActivity : Activity() {
         row(button("Do Not Disturb") { openSettings(Settings.ACTION_ZEN_MODE_PRIORITY_SETTINGS) },
             button("Lock-screen alerts") { openSettings(Settings.ACTION_SECURITY_SETTINGS) })
 
-        section("Files", "Browse folders you explicitly grant to MT-GNOME. Create folders, open, rename, delete and share documents through Android's Storage Access Framework.")
+        section("Files", "Browse folders you explicitly grant to MT-Desk. Create folders, open, rename, delete and share documents through Android's Storage Access Framework.")
         row(button("Open MT Files") {
             try { startActivity(Intent(this, FileManagerActivity::class.java)) }
             catch (_: Exception) { toast("Could not open MT Files") }
@@ -193,7 +193,7 @@ class DesktopToolsActivity : Activity() {
         getSharedPreferences("mt_gnome_security", MODE_PRIVATE).edit()
             .putString("preferred_lock_method", "none").apply()
         AlertDialog.Builder(this).setTitle("No password · default")
-            .setMessage("MT-GNOME itself has no password by default. If this phone already has a PIN, pattern or password, Android must verify the current credential before you can change the phone's screen lock to None. Open Android Security settings to review that setting.")
+            .setMessage("MT-Desk itself has no password by default. If this phone already has a PIN, pattern or password, Android must verify the current credential before you can change the phone's screen lock to None. Open Android Security settings to review that setting.")
             .setPositiveButton("Open Android security") { _, _ ->
                 openSettings(Settings.ACTION_SECURITY_SETTINGS)
             }
@@ -207,7 +207,7 @@ class DesktopToolsActivity : Activity() {
         val message = if (keyguard.isDeviceSecure) {
             "Android already has a secure screen lock. To change it to $method, open Android Security settings and follow its screen-lock change flow. Android may ask for your current credential first."
         } else {
-            "Next, Android will open its trusted screen-lock setup. Choose $method there and complete the setup. MT-GNOME does not see or store your credential."
+            "Next, Android will open its trusted screen-lock setup. Choose $method there and complete the setup. MT-Desk does not see or store your credential."
         }
         AlertDialog.Builder(this).setTitle("Set up $method")
             .setMessage(message)
@@ -229,7 +229,7 @@ class DesktopToolsActivity : Activity() {
         val request = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).apply {
             putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, admin)
             putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION,
-                "Allows the Lock device button in MT-GNOME to show Android's lock screen. A PIN, pattern or password is optional and is never read by MT-GNOME.")
+                "Allows the Lock device button in MT-Desk to show Android's lock screen. A PIN, pattern or password is optional and is never read by MT-Desk.")
         }
         try { startActivityForResult(request, REQUEST_DEVICE_ADMIN) }
         catch (_: Exception) { toast("Could not open Android device-admin activation") }
@@ -261,7 +261,7 @@ class DesktopToolsActivity : Activity() {
             textSize = 14f
         }
         android.app.AlertDialog.Builder(this)
-            .setTitle("MT-GNOME Notes")
+            .setTitle("MT-Desk Notes")
             .setView(editor)
             .setPositiveButton("Save") { _, _ ->
                 prefs.edit().putString("notes", editor.text.toString()).apply()
@@ -286,7 +286,7 @@ class DesktopToolsActivity : Activity() {
             type = "text/plain"
             putExtra(Intent.EXTRA_TEXT, value)
         }
-        try { startActivity(Intent.createChooser(intent, "Share from MT-GNOME")) }
+        try { startActivity(Intent.createChooser(intent, "Share from MT-Desk")) }
         catch (_: Exception) { toast("No sharing application is available") }
     }
 
@@ -336,7 +336,7 @@ class DesktopToolsActivity : Activity() {
         val manager = getSystemService(ACTIVITY_SERVICE) as ActivityManager
         val processes = try { manager.runningAppProcesses.orEmpty() } catch (_: Exception) { emptyList() }
         val message = if (processes.isEmpty()) {
-            "Android did not expose process details to MT-GNOME. This is normal on modern Android versions."
+            "Android did not expose process details to MT-Desk. This is normal on modern Android versions."
         } else {
             processes.sortedBy { it.processName }.joinToString("\\n") {
                 it.processName + "  ·  PID " + it.pid + "  ·  " + it.importanceReasonCode
@@ -385,7 +385,7 @@ class DesktopToolsActivity : Activity() {
             .setMessage(value?.takeIf { it.isNotBlank() } ?: "Clipboard is empty or Android denied access.")
             .setPositiveButton("Copy text") { _, _ ->
                 if (!value.isNullOrBlank()) {
-                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("MT-GNOME", value))
+                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("MT-Desk", value))
                     toast("Clipboard text copied")
                 }
             }
@@ -437,7 +437,7 @@ class DesktopToolsActivity : Activity() {
         val memory = ActivityManager.MemoryInfo()
         am.getMemoryInfo(memory)
         val report = buildString {
-            appendLine("MT-GNOME diagnostics")
+            appendLine("MT-Desk diagnostics")
             appendLine("Generated: ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(java.util.Date())}")
             appendLine("Device: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")
             appendLine("Android: ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})")
@@ -457,7 +457,7 @@ class DesktopToolsActivity : Activity() {
         }
         val share = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, "MT-GNOME diagnostics")
+            putExtra(Intent.EXTRA_SUBJECT, "MT-Desk diagnostics")
             putExtra(Intent.EXTRA_TEXT, report)
         }
         try { startActivity(Intent.createChooser(share, "Share diagnostics")) }
