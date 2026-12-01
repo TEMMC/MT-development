@@ -1,4 +1,4 @@
-name: MT-GNOME Android launcher
+name: MT-Desk Android launcher
 
 on:
   push:
@@ -98,11 +98,11 @@ jobs:
           keyPassword=$MTOS_KEY_PASSWORD
           EOF
           chmod 600 signing/keystore.properties
-      - name: Enforce MT-GNOME platform boundaries and dual graphics wiring
+      - name: Enforce MT-Desk platform boundaries and dual graphics wiring
         run: |
           set -euo pipefail
           if grep -nEi '(^|[[:space:]])(implementation|api|runtimeOnly|compileOnly|testImplementation)[(].*(phosh|phoc)|MT-Phosh|MT-Phoc' android/gnome/build.gradle.kts; then
-            echo "MT-GNOME must not declare MT-Phosh or MT-Phoc dependencies."
+            echo "MT-Desk must not declare MT-Phosh or MT-Phoc dependencies."
             exit 1
           fi
           test -d vendor/magicdesk/x11-runtime
@@ -111,7 +111,7 @@ jobs:
           test -d vendor/magicdesk/wayland-runtime/src/main/java
           grep -q 'implementation(project(":x11-runtime"))' android/gnome/build.gradle.kts
           grep -q 'implementation(project(":wayland-runtime"))' android/gnome/build.gradle.kts
-          echo "Both embedded graphics runtimes and shared hosted renderer are wired into MT-GNOME."
+          echo "Both embedded graphics runtimes and shared hosted renderer are wired into MT-Desk."
       - name: Guard isolated Linux application launch namespace
         run: |
           set -euo pipefail
@@ -141,7 +141,7 @@ jobs:
             :x11-runtime:testDebugUnitTest \
             :wayland-runtime:testDebugUnitTest \
             :wayland-runtime:lintDebug
-      - name: Build MT-GNOME debug APK with both graphics runtimes
+      - name: Build MT-Desk debug APK with both graphics runtimes
         working-directory: android
         run: ./gradlew --no-daemon --stacktrace :gnome:assembleDebug
       - name: Build release APK with the same NativOS signing certificate
@@ -158,7 +158,7 @@ jobs:
           sha256sum "$APK"
       - uses: actions/upload-artifact@v4
         with:
-          name: MT-GNOME-dual-graphics-debug
+          name: MT-Desk-dual-graphics-debug
           path: android/gnome/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
@@ -166,7 +166,7 @@ jobs:
         if: env.SIGNING_ENABLED == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: MT-GNOME-dual-graphics-signed-release
+          name: MT-Desk-dual-graphics-signed-release
           path: android/gnome/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 90
