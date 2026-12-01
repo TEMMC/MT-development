@@ -1,6 +1,6 @@
-# MT-GNOME
+# MT-Desk
 
-MT-GNOME is a standalone native Android HOME launcher in the NativOS repository. It provides a PC-style desktop shell on Android; it is not a custom ROM or a complete Linux desktop session.
+MT-Desk is a standalone native Android HOME launcher in the NativOS repository. It provides a PC-style desktop shell on Android; it is not a custom ROM or a complete Linux desktop session.
 
 - Application ID: `com.mt.gnome`
 - Target device: Samsung Galaxy A04e / Android 14 / ARM64
@@ -47,11 +47,11 @@ Packaging these engines is a graphics-runtime foundation, not proof that Linux G
 
 ## Linux distributions and GNOME Terminal
 
-The Terminal dock shortcut opens the distribution catalogue. MT-GNOME checks installed supported distributions for the real `gnome-terminal` package; if it is missing, the catalogue provides an install action for the selected distro. MT-GNOME does not embed a terminal emulator, Termux terminal view, or interactive host PTY.
+The Terminal dock shortcut opens the distribution catalogue. MT-Desk checks installed supported distributions for the real `gnome-terminal` package; if it is missing, the catalogue provides an install action for the selected distro. MT-Desk does not embed a terminal emulator, Termux terminal view, or interactive host PTY.
 
 Linux applications run inside the selected distro rootfs using a private mount namespace and private `devpts`. The launcher does not bind-mount the Android host's complete `/dev` or share the host PTY. A visible GNOME Terminal or Linux app window still depends on a functioning X11 or Wayland display session and working display/input integration.
 
-MT-GNOME does not install or start MT-Phosh, MT-Phoc, Phosh or Phoc.
+MT-Desk does not install or start MT-Phosh, MT-Phoc, Phosh or Phoc.
 
 ## Build
 
@@ -64,12 +64,12 @@ From `NativOS/android`:
 ./gradlew :gnome:assembleRelease
 ```
 
-The release build reads `signing/keystore.properties`, the same file used by the existing MT-OS module. The MT-GNOME workflow materializes it from `MTOS_KEYSTORE_BASE64`, `MTOS_KEYSTORE_PASSWORD`, `MTOS_KEY_ALIAS` and `MTOS_KEY_PASSWORD`. No keystore or password is committed.
+The release build reads `signing/keystore.properties`, the same file used by the existing MT-OS module. The MT-Desk workflow materializes it from `MTOS_KEYSTORE_BASE64`, `MTOS_KEYSTORE_PASSWORD`, `MTOS_KEY_ALIAS` and `MTOS_KEY_PASSWORD`. No keystore or password is committed.
 
 The Wayland native build uses Meson 1.9.1 and the Android NDK configured by the GitHub Actions workflow.
 
 ## Platform boundaries
 
-MT-GNOME is an Android application, not a replacement for Android's WindowManager. Android controls app permissions, task management, notification policy, protected storage, audio routing and actual window placement. Samsung firmware may ignore or restrict freeform mode. A launcher shortcut to a system page is not an in-app replacement for that system service.
+MT-Desk is an Android application, not a replacement for Android's WindowManager. Android controls app permissions, task management, notification policy, protected storage, audio routing and actual window placement. Samsung firmware may ignore or restrict freeform mode. A launcher shortcut to a system page is not an in-app replacement for that system service.
 
 Linux GUI rendering, independent multi-window workspaces, compositor lifecycle, clipboard/input integration and external-display desktop mode must be validated on the target device before being described as complete.
