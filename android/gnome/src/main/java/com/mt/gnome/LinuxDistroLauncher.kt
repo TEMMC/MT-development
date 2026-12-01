@@ -93,7 +93,7 @@ internal object LinuxDistroLauncher {
             export PATH
             BB='$bbPath'
             if [ ! -x "${'$'}BB" ]; then BB=${'$'}(command -v busybox) || exit 126; fi
-            exec unshare -m /system/bin/sh -c ${quote(inner)} _ "${'$'}BB" ${quote(rootPath)} ${quote(command)} ${quote("/data/user/0/com.mt.gnome/files/tmp/.X11-unix/X0")}
+            exec unshare -m /system/bin/sh -c ${quote(inner)} _ "${'$'}BB" ${quote(rootPath)} ${quote(command)} ${quote("/data/user/0/com.mt.desktop/files/tmp/.X11-unix/X0")}
         """.trimIndent()
         return try {
             val suPath = resolveSu()
