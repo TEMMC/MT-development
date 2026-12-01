@@ -13,9 +13,9 @@
     <application
         android:allowBackup="true"
         android:label="MT-Desk"
-        android:icon="@drawable/ic_mt_gnome"
-        android:roundIcon="@drawable/ic_mt_gnome"
-        android:theme="@style/Theme.MTGnome"
+        android:icon="@drawable/ic_mt_desk"
+        android:roundIcon="@drawable/ic_mt_desk"
+        android:theme="@style/Theme.MTDesk"
         android:supportsRtl="true"
         android:resizeableActivity="true">
         <receiver
