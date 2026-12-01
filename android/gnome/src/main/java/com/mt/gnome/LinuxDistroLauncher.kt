@@ -23,14 +23,14 @@ internal object LinuxDistroLauncher {
             ${displayEnvironment()}
             command -v gnome-terminal >/dev/null 2>&1 || { echo 'gnome-terminal executable not found'; exit 127; }
             if command -v dbus-run-session >/dev/null 2>&1; then
-                nohup dbus-run-session -- gnome-terminal >/tmp/mt-gnome-terminal.log 2>&1 </dev/null &
+                nohup dbus-run-session -- gnome-terminal >/tmp/mt-desk-terminal.log 2>&1 </dev/null &
             else
-                nohup gnome-terminal >/tmp/mt-gnome-terminal.log 2>&1 </dev/null &
+                nohup gnome-terminal >/tmp/mt-desk-terminal.log 2>&1 </dev/null &
             fi
             launch_pid=${'$'}!
             sleep 1
             if ! kill -0 "${'$'}launch_pid" 2>/dev/null; then
-                cat /tmp/mt-gnome-terminal.log 2>/dev/null || true
+                cat /tmp/mt-desk-terminal.log 2>/dev/null || true
                 exit 1
             fi
             echo 'GNOME Terminal process started'
@@ -46,9 +46,9 @@ internal object LinuxDistroLauncher {
             ${displayEnvironment()}
             command -v gtk-launch >/dev/null 2>&1 || { echo 'gtk-launch is not installed'; exit 127; }
             if command -v dbus-run-session >/dev/null 2>&1; then
-                nohup dbus-run-session -- gtk-launch '$safe' >/tmp/mt-gnome-app.log 2>&1 </dev/null &
+                nohup dbus-run-session -- gtk-launch '$safe' >/tmp/mt-desk-app.log 2>&1 </dev/null &
             else
-                nohup gtk-launch '$safe' >/tmp/mt-gnome-app.log 2>&1 </dev/null &
+                nohup gtk-launch '$safe' >/tmp/mt-desk-app.log 2>&1 </dev/null &
             fi
             echo 'Linux application launch requested'
         """.trimIndent()
