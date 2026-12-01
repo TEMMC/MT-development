@@ -1,1 +1,1 @@
-# MT-GNOME initial release rules.
+# MT-Desk initial release rules.
