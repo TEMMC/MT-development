@@ -97,7 +97,7 @@ class DistroCatalogActivity : Activity() {
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
         })
         base.addView(TextView(this).apply {
-            text = "Launch the real GNOME Terminal package installed inside a Linux distribution. MT-GNOME does not embed a terminal emulator."
+            text = "Launch the real GNOME Terminal package installed inside a Linux distribution. MT-Desk does not embed a terminal emulator."
             textSize = 12f; setTextColor(Color.LTGRAY); setPadding(0, dp(6), 0, dp(10))
         })
         status = TextView(this).apply {
@@ -241,7 +241,7 @@ class DistroCatalogActivity : Activity() {
 
     private fun confirmLxc(d: Distro) {
         AlertDialog.Builder(this).setTitle("Download ${d.name}?")
-            .setMessage("Download the latest ARM64 root filesystem from the Linux Containers image server. MT-GNOME verifies the published SHA-256 checksum before extracting it into an isolated directory. This is a minimal container rootfs, not a bootable phone image.")
+            .setMessage("Download the latest ARM64 root filesystem from the Linux Containers image server. MT-Desk verifies the published SHA-256 checksum before extracting it into an isolated directory. This is a minimal container rootfs, not a bootable phone image.")
             .setPositiveButton("Download and install") { _, _ -> installLxc(d) }
             .setNegativeButton("Cancel", null).show()
     }
@@ -309,7 +309,7 @@ class DistroCatalogActivity : Activity() {
     private fun fetchText(address: String): String {
         val c = (URL(address).openConnection() as HttpURLConnection).apply {
             connectTimeout = 20000; readTimeout = 30000; instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "MT-GNOME/1.0")
+            setRequestProperty("User-Agent", "MT-Desk/1.0")
         }
         try {
             appendInstallLog("Requesting metadata: $address")
@@ -329,7 +329,7 @@ class DistroCatalogActivity : Activity() {
             connectTimeout = 20000
             readTimeout = 20000
             instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "MT-GNOME/1.0")
+            setRequestProperty("User-Agent", "MT-Desk/1.0")
         }
         try {
             appendInstallLog("Connecting to: $address")
@@ -378,7 +378,7 @@ class DistroCatalogActivity : Activity() {
         lastProgressLogBytes = 0L
         try {
             val power = getSystemService(POWER_SERVICE) as PowerManager
-            installWakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "MT-GNOME:LinuxInstaller").apply {
+            installWakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "MT-Desk:LinuxInstaller").apply {
                 setReferenceCounted(false)
                 acquire(3L * 60L * 60L * 1000L)
             }
@@ -571,7 +571,7 @@ class DistroCatalogActivity : Activity() {
             "/data/adb/ksu/bin/su"
         )
         return candidates.firstOrNull { File(it).canExecute() }
-            ?: throw IllegalStateException("Root executable not found. Open Magisk, grant MT-GNOME superuser access, then retry. App PATH: ${System.getenv("PATH")}")
+            ?: throw IllegalStateException("Root executable not found. Open Magisk, grant MT-Desk superuser access, then retry. App PATH: ${System.getenv("PATH")}")
     }
 
     private fun rootExec(script: String, timeoutSeconds: Long = 90): Pair<Int, String> {
@@ -584,7 +584,7 @@ class DistroCatalogActivity : Activity() {
                     while (r.readLine().also { line = it } != null) synchronized(out) { out.append(line).append('\n') }
                 }
             } catch (e: Exception) {
-                android.util.Log.w("MT-GNOME", "Root command output reader stopped", e)
+                android.util.Log.w("MT-Desk", "Root command output reader stopped", e)
             }
         }.apply { isDaemon = true; start() }
         if (!p.waitFor(timeoutSeconds, java.util.concurrent.TimeUnit.SECONDS)) {
