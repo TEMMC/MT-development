@@ -17,7 +17,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         status = TextView(this).apply { textSize = 16f; text = "Not running. Start the relay to create a mesh node." }
-        link = TextView(this).apply { textSize = 12f; textIsSelectable = true; text = "Your first-hop invitation appears after startup." }
+        link = TextView(this).apply { textSize = 12f; setTextIsSelectable(true); text = "Your first-hop invitation appears after startup." }
         val start = Button(this).apply { text = "Start automatic background relay" }
         val share = Button(this).apply { text = "Share mesh invitation" }
         val layout = LinearLayout(this).apply {
