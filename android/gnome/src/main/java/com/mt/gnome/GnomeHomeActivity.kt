@@ -680,10 +680,10 @@ class GnomeHomeActivity : Activity() {
     private fun showDesktopCustomizer() {
         val options = arrayOf("Show desktop icon labels", "Show Android apps", "Show Linux apps",
             "Show clock in top panel", "Show workspace button", "Show settings button",
-            "Show Apps in dock", "Show Terminal in dock", "Show Files in dock", "Show Tools in dock", "Show Workspaces in dock", "Show Customize in dock")
+            "Show Apps in dock", "Show Terminal in dock", "Show Files in dock", "Show Tools in dock", "Show Workspaces in dock")
         val keys = arrayOf("desktop_icon_labels", "show_android_apps", "show_linux_apps",
             "show_top_clock", "show_workspace_button", "show_top_settings",
-            "dock_apps", "dock_terminal", "dock_files", "dock_tools", "dock_workspaces", "dock_customize")
+            "dock_apps", "dock_terminal", "dock_files", "dock_tools", "dock_workspaces")
         val defaults = BooleanArray(options.size) { true }
         val checked = BooleanArray(options.size) { i -> prefs.getBoolean(keys[i], defaults[i]) }
         AlertDialog.Builder(this).setTitle("Customize desktop")
@@ -1145,6 +1145,18 @@ class GnomeHomeActivity : Activity() {
                 setPadding(dp(7), dp(11), dp(3), dp(11))
                 setOnClickListener { open() }
             })
+        }
+        navItem("Desktop Layout") {
+            page("Desktop Layout", "Customize shortcuts, desktop panels, visibility and layout")
+            item("Customize desktop", "Choose which app types and controls appear on the desktop") {
+                showDesktopCustomizer()
+            }
+            item("Advanced desktop options", "Icon sizing, wallpaper, workspace name and shortcut recovery") {
+                showDesktopAdvancedOptions()
+            }
+            item("Refresh Linux application list", "Rescan installed distributions for .desktop launchers") {
+                refreshLinuxApps()
+            }
         }
         navItem("Appearance") {
             page("Appearance","Themes, wallpaper, accent colours and translucent surfaces")
