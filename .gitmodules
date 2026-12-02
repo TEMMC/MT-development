@@ -1,3 +1,7 @@
+[submodule "vendor/magicdesk"]
+	path = vendor/magicdesk
+	url = https://github.com/mekhontsev/magicdesk.git
+
 [submodule "vendor/Meshrabiya"]
 	path = vendor/Meshrabiya
 	url = https://github.com/UstadMobile/Meshrabiya.git
