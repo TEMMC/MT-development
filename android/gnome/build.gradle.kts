@@ -43,8 +43,12 @@ android {
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" } }
     sourceSets {
         getByName("main") {
-            // Reuse the exact Termux:X11 native server shipped by the MT-OS host app.
-            jniLibs.srcDir("../app/src/main/xlorie-upstream")
+            // Bundle the Xorg server and every JNI dependency from the proven
+            // MT-OS Termux:X11 runtime. libXlorie alone is not a complete runtime.
+            jniLibs.srcDirs(
+                "../app/src/main/xlorie-upstream",
+                "../app/src/main/jniLibs"
+            )
         }
     }
     buildFeatures { aidl = true }
