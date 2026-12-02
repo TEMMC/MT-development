@@ -5,10 +5,8 @@ import android.app.Activity
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -108,14 +106,9 @@ class MainActivity : Activity() {
                 PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
                 PackageManager.DONT_KILL_APP
             )
-            // Android keeps the package visible in Settings > Apps even after its
-            // launcher alias is disabled. Open that system page so the user can
-            // inspect permissions, battery settings, storage, or uninstall it.
-            val appInfo = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                data = Uri.parse("package:$packageName")
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            startActivity(appInfo)
+            // Do not open Settings automatically. The user can find this
+            // installed package manually under Android Settings > Apps.
+            status.text = "Sender is running in the background. Its launcher icon is hidden. Manage it manually in Settings > Apps."
             finish()
         } catch (e: Exception) {
             status.text = "Sender is running. Its launcher icon is hidden; manage it in Settings > Apps."
