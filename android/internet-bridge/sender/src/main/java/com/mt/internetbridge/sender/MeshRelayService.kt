@@ -77,7 +77,7 @@ class MeshRelayService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
-        if (::node.isInitialized) node.close()
+        if (observing) node.close()
         scope.cancel()
         super.onDestroy()
     }
