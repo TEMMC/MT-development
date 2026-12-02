@@ -9,6 +9,7 @@ import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.TextView
 import java.io.File
+import com.termux.x11.CmdEntryPoint
 import java.util.Locale
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
@@ -61,6 +62,8 @@ class LinuxGraphicsTestActivity : Activity(), GLSurfaceView.Renderer {
             ?.map { it.name }
             ?.sorted()
             .orEmpty()
+        details.appendLine("Native library directory: ${libDir.absolutePath}")
+        details.appendLine("libXlorie load: " + if (CmdEntryPoint.isNativeLoaded()) "LOADED" else "FAILED — ${CmdEntryPoint.getNativeLoadError()}")
         details.appendLine("Packaged native libraries (${packagedLibraries.size}):")
         if (packagedLibraries.isEmpty()) details.appendLine("  none visible")
         else packagedLibraries.forEach { details.appendLine("  $it") }
