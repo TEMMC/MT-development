@@ -42,9 +42,20 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y bison flex ninja-build python3 python3-venv python3-pip patch pkg-config cmake libexpat1-dev libffi-dev libxml2-dev
+          sudo apt-get install -y bison flex ninja-build python3 python3-venv python3-pip patch pkg-config cmake libexpat1-dev libffi-dev libxml2-dev xkb-data
           sdkmanager --licenses </dev/null
           sdkmanager "platform-tools" "ndk;27.3.13750724" "cmake;3.22.1" "platforms;android-36" "build-tools;36.0.0"
+      - name: Bundle the real XKB keyboard data required by Xorg
+        run: |
+          set -euo pipefail
+          DEST=android/gnome/src/main/assets/xkb-bundle/usr/share/X11
+          mkdir -p "$DEST"
+          test -d /usr/share/X11/xkb/rules
+          test -f /usr/share/X11/xkb/rules/evdev
+          test -f /usr/share/X11/xkb/keycodes/evdev
+          test -f /usr/share/X11/xkb/symbols/us
+          cp -a /usr/share/X11/xkb "$DEST/xkb"
+          du -sh "$DEST/xkb"
       - name: Install pinned Meson for the Wayland compositor build
         working-directory: android
         run: |
@@ -110,6 +121,9 @@ jobs:
           test -d vendor/magicdesk/wayland-runtime
           test -d vendor/magicdesk/wayland-runtime/src/main/java
           test -s android/app/src/main/xlorie-upstream/arm64-v8a/libXlorie.so
+          test -f android/gnome/src/main/java/com/mt/os/x11/X11ServerService.kt
+          grep -q 'rules/evdev' android/gnome/src/main/java/com/mt/os/x11/X11ServerService.kt
+          grep -q 'xkb-bundle/usr/share/X11/xkb' android/gnome/src/main/java/com/mt/os/x11/X11ServerService.kt
           grep -q 'implementation(project(":wayland-runtime"))' android/gnome/build.gradle.kts
           if grep -q 'implementation(project(":x11-runtime"))' android/gnome/build.gradle.kts; then
             echo "Do not package MagicDesk X11 and Termux:X11 under the same libXlorie.so name."
