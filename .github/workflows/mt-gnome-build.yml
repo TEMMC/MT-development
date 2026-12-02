@@ -109,9 +109,15 @@ jobs:
           test -d vendor/magicdesk/hosted-runtime
           test -d vendor/magicdesk/wayland-runtime
           test -d vendor/magicdesk/wayland-runtime/src/main/java
-          grep -q 'implementation(project(":x11-runtime"))' android/gnome/build.gradle.kts
+          test -s android/app/src/main/xlorie-upstream/arm64-v8a/libXlorie.so
           grep -q 'implementation(project(":wayland-runtime"))' android/gnome/build.gradle.kts
-          echo "Both embedded graphics runtimes and shared hosted renderer are wired into MT-Desk."
+          if grep -q 'implementation(project(":x11-runtime"))' android/gnome/build.gradle.kts; then
+            echo "Do not package MagicDesk X11 and Termux:X11 under the same libXlorie.so name."
+            exit 1
+          fi
+          grep -q 'implementation(project(":wayland-runtime"))' android/gnome/build.gradle.kts
+          grep -q 'CmdEntryPoint' android/gnome/src/main/java/com/termux/x11/CmdEntryPoint.java
+          echo "MT-Desk uses its matching bundled Termux:X11 ABI and the independent MagicDesk Wayland runtime."
       - name: Guard isolated Linux application launch namespace
         run: |
           set -euo pipefail
