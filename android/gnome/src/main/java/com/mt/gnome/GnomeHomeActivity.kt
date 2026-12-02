@@ -384,7 +384,7 @@ class GnomeHomeActivity : Activity() {
         }
         // Linux shortcuts use the same icon footprint and cell geometry as Android shortcuts.
         val iconSize = prefs.getInt("desktop_icon_size", 42).coerceIn(28, 64)
-        cell.addView(label(glyph, iconSize.toFloat().coerceAtMost(42f).toInt(), Color.WHITE, true).apply {
+        cell.addView(label(glyph, iconSize, Color.WHITE, true).apply {
             gravity = Gravity.CENTER
         }, LinearLayout.LayoutParams(dp(iconSize), dp(iconSize)))
         if (prefs.getBoolean("desktop_icon_labels", true)) cell.addView(label(app.name, 9, Color.WHITE, true).apply {
