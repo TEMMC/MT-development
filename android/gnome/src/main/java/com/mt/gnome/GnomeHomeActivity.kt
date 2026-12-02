@@ -913,7 +913,10 @@ class GnomeHomeActivity : Activity() {
     }
 
     private fun openInternalWindow(activityClass: Class<out Activity>) {
-        val intent = Intent(this, activityClass)
+        // Give each tool its own task so Files, Tools and Terminal can remain open together.
+        val intent = Intent(this, activityClass).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NEW_DOCUMENT or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+        }
         val component = "$packageName/${activityClass.name}"
         val orientation = prefs.getString("orientation", "landscape") ?: "landscape"
         RootWindowBridge(this).launchFreeformComponent(component, orientation) {
