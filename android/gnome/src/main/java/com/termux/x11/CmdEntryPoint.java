@@ -20,6 +20,10 @@ public class CmdEntryPoint {
     @SuppressWarnings("unused")
     private void sendBroadcastDelayed() {}
 
+    // Required by the matching upstream Xlorie JNI ABI when parsing -tag.
+    @SuppressWarnings("unused")
+    private void setDocumentTag(String tag) {}
+
     private static volatile boolean nativeLoaded;
     private static volatile String nativeLoadError = "";
 
