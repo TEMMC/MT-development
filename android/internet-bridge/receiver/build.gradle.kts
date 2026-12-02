@@ -19,7 +19,7 @@ android {
     kotlinOptions { jvmTarget = "17" }
 }
 dependencies {
-    implementation("com.github.UstadMobile.Meshrabiya:lib-meshrabiya:0.1d11-snapshot")
+    implementation(project(":lib-meshrabiya"))
     implementation("androidx.datastore:datastore-preferences:1.1.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 }

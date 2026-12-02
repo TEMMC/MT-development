@@ -5,18 +5,23 @@ on:
     paths:
       - "android/internet-bridge/**"
       - "android/settings.gradle.kts"
+      - "android/build.gradle.kts"
+      - "vendor/Meshrabiya"
+      - ".gitmodules"
       - ".github/workflows/mt-internet-bridge-build.yml"
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: mt-internet-bridge-${{ github.ref }}
+  group: mt-internet-bridge-\${{ github.ref }}
   cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -25,6 +30,10 @@ jobs:
         with:
           packages: platform-tools
       - uses: gradle/actions/setup-gradle@v4
+      - name: Verify pinned mesh source
+        run: |
+          test -f vendor/Meshrabiya/lib-meshrabiya/build.gradle
+          git -C vendor/Meshrabiya rev-parse HEAD
       - name: Build Sender and Receiver
         working-directory: android
         run: |
@@ -32,7 +41,7 @@ jobs:
           ./gradlew --no-daemon --stacktrace :internet-bridge:sender:assembleDebug :internet-bridge:receiver:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: MT-Internet-Bridge-alpha
+          name: MT-Internet-Bridge-mesh-alpha
           path: |
             android/internet-bridge/sender/build/outputs/apk/debug/*.apk
             android/internet-bridge/receiver/build/outputs/apk/debug/*.apk
