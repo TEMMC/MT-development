@@ -81,7 +81,7 @@ class X11ServerService : Service() {
                         // Linux GUI clients run as Magisk root in a private mount namespace.
                         // Make the host socket path traversable before bind-mounting it into
                         // the distro rootfs.
-                        Os.chmod(File(appTmpDir, ".X11-unix").absolutePath, 0x1ff)
+                        Os.chmod(File(filesDir, "tmp/.X11-unix").absolutePath, 0x1ff)
                         Os.chmod(socket.absolutePath, 0x1b6)
                         check(socket.exists()) { "X11 socket disappeared during permission setup" }
                         Log.i(TAG, "X11 socket is ready for the Linux mount bridge: " + socket.absolutePath)
