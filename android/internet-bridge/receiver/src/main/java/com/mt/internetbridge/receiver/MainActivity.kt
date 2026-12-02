@@ -54,16 +54,16 @@ class MainActivity : Activity() {
             val wifi=getSystemService(WIFI_SERVICE) as WifiManager
             if(!wifi.isWifiEnabled){status.text="Turn on Wi-Fi to find nearby Senders.";return}
             wifi.startScan()
-            discovered=wifi.scanResults.filter{it.SSID?.startsWith("meshr-",true)==true}
+            discovered=wifi.scanResults.filter{!it.SSID.isNullOrBlank()}.sortedByDescending{it.SSID.startsWith("meshr-",true)}
             nearby.removeAllViews()
             if(discovered.isEmpty()){
-                status.text="No MT mesh Senders found. Keep Sender running nearby, then scan again."
-                nearby.addView(TextView(this).apply{text="No nearby MT mesh Senders found."})
+                status.text="No nearby Wi-Fi access points found. Keep Sender running nearby and scan again."
+                nearby.addView(TextView(this).apply{text="No nearby Wi-Fi access points found."})
                 return
             }
-            status.text="Found ${discovered.size} possible MT mesh Sender(s). Select one to continue."
+            status.text="Found ${discovered.size} nearby Wi-Fi access point(s). Sender hotspots are listed first; select the Sender hotspot if visible."
             discovered.forEach{ap->
-                val button=Button(this).apply{text="${ap.SSID}  •  ${ap.level} dBm"}
+                val button=Button(this).apply{text="${if(ap.SSID.startsWith("meshr-",true)) "MT Sender" else ap.SSID}  •  ${ap.level} dBm"}
                 button.setOnClickListener{requestPairingPassword(ap.SSID)}
                 nearby.addView(button)
             }
