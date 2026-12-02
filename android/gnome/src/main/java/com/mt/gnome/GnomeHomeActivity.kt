@@ -450,20 +450,18 @@ class GnomeHomeActivity : Activity() {
     }
 
     private fun launchLinuxApp(app: LinuxDesktopApp) {
-        Thread {
-            val result = LinuxDistroLauncher.launchDesktopEntry(app.distro, app.desktopId)
-            runOnUiThread {
-                if (result.first == 0) {
-                    Toast.makeText(this,
-                        "Launching ${app.name}. A compatible running X11 or Wayland session is required.",
-                        Toast.LENGTH_LONG).show()
-                } else {
-                    AlertDialog.Builder(this).setTitle("Could not launch ${app.name}")
-                        .setMessage(result.second.take(1600))
-                        .setPositiveButton("OK", null).show()
-                }
-            }
-        }.apply { isDaemon = true; name = "MT-Desk-LinuxAppLaunch"; start() }
+        // Start the real display host before executing any Linux GUI desktop entry.
+        try {
+            val display = Intent(this, LinuxDisplayHostActivity::class.java)
+                .putExtra(LinuxDisplayHostActivity.EXTRA_DISTRO, app.distro)
+                .putExtra(LinuxDisplayHostActivity.EXTRA_DESKTOP_ID, app.desktopId)
+                .putExtra(LinuxDisplayHostActivity.EXTRA_APP_LABEL, app.name)
+            startActivity(display)
+        } catch (error: Throwable) {
+            AlertDialog.Builder(this).setTitle("Could not open Linux display")
+                .setMessage(error.message ?: error.toString())
+                .setPositiveButton("OK", null).show()
+        }
     }
 
     private fun confirmRemoveShortcut(key: String, title: String) {
