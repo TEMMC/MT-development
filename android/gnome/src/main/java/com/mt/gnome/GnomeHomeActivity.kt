@@ -316,8 +316,9 @@ class GnomeHomeActivity : Activity() {
         val dock = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            background = rounded(Color.argb(prefs.getInt("dock_surface_opacity", 88).coerceIn(10, 100) * 255 / 100, 18, 23, 34), 16)
-            setPadding(dp(7), dp(5), dp(7), dp(5))
+            background = rounded(Color.argb(prefs.getInt("dock_surface_opacity", 88).coerceIn(10, 100) * 255 / 100, 18, 23, 34), 18)
+            setPadding(dp(8), dp(5), dp(8), dp(5))
+            elevation = dp(12).toFloat()
         }
         data class DockEntry(val id: String, val glyph: String, val caption: String, val action: () -> Unit)
         val dockItems = listOf(
@@ -325,13 +326,16 @@ class GnomeHomeActivity : Activity() {
             DockEntry("terminal", "⌘", "Terminal") { openTerminalWindow() },
             DockEntry("files", "▤", "Files") { openInternalWindow(FileManagerActivity::class.java) },
             DockEntry("tools", "▣", "Tools") { openInternalWindow(DesktopToolsActivity::class.java) },
-            DockEntry("workspaces", "▦", "Spaces") { showWorkspaceSwitcher() },
-            DockEntry("customize", "✎", "Customize") { showDesktopCustomizer() }
+            DockEntry("workspaces", "▦", "Spaces") { showWorkspaceSwitcher() }
         )
         dockItems.forEach { (id, glyph, caption, action) ->
             if (prefs.getBoolean("dock_$id", true)) addDockButton(dock, glyph, caption, action)
         }
-        desktop.addView(dock, LinearLayout.LayoutParams(-1, dp(68)))
+        desktop.addView(dock, LinearLayout.LayoutParams(-2, dp(62)).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            topMargin = dp(3)
+            bottomMargin = dp(2)
+        })
         setContentView(desktop)
     }
 
@@ -378,13 +382,16 @@ class GnomeHomeActivity : Activity() {
             "System" -> "⚙"
             else -> "🐉"
         }
-        cell.addView(label(glyph, prefs.getInt("desktop_icon_size", 42).coerceIn(28, 64), Color.WHITE, true).apply { gravity = Gravity.CENTER },
-            LinearLayout.LayoutParams(-1, dp(prefs.getInt("desktop_icon_size", 42).coerceIn(28, 64))))
+        // Linux shortcuts use the same icon footprint and cell geometry as Android shortcuts.
+        val iconSize = prefs.getInt("desktop_icon_size", 42).coerceIn(28, 64)
+        cell.addView(label(glyph, iconSize.toFloat().coerceAtMost(42f).toInt(), Color.WHITE, true).apply {
+            gravity = Gravity.CENTER
+        }, LinearLayout.LayoutParams(dp(iconSize), dp(iconSize)))
         if (prefs.getBoolean("desktop_icon_labels", true)) cell.addView(label(app.name, 9, Color.WHITE, true).apply {
             gravity = Gravity.CENTER; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END
         }, LinearLayout.LayoutParams(-1, dp(32)))
         grid.addView(cell, GridLayout.LayoutParams().apply {
-            width = 0; height = dp(94); columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
+            width = dp(92); height = dp(94); columnSpec = GridLayout.spec(GridLayout.UNDEFINED)
             setMargins(dp(4), dp(4), dp(4), dp(4))
         })
     }
@@ -992,9 +999,24 @@ class GnomeHomeActivity : Activity() {
 
     private fun showAppearance() {
         val dialog = Dialog(this)
-        val root = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; background=rounded(Color.rgb(27,29,38),20); setPadding(dp(16),dp(14),dp(16),dp(14)) }
-        val heading = LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; background=rounded(Color.rgb(35,39,52),12); setPadding(dp(10),dp(5),dp(8),dp(5)) }
-        val titleText = label("MT-Desk Settings",17,Color.WHITE,true)
+        val cyberAccent = Color.rgb(65, 232, 166)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(9, 17, 25), Color.rgb(16, 28, 39), Color.rgb(10, 16, 25))
+            ).apply { cornerRadius = dp(18).toFloat(); setStroke(dp(1), Color.argb(150, 65, 232, 166)) }
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+        }
+        val heading = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = rounded(Color.rgb(13, 37, 42), 10)
+            setPadding(dp(10), dp(5), dp(8), dp(5))
+        }
+        val titleText = label("MT-DESK  //  CONTROL CENTER", 15, cyberAccent, true).apply {
+            typeface = Typeface.MONOSPACE
+        }
         heading.addView(titleText,LinearLayout.LayoutParams(0,dp(40),1f))
         var minimized = false
         var maximized = false
@@ -1098,14 +1120,32 @@ class GnomeHomeActivity : Activity() {
         body.addView(navScroll,LinearLayout.LayoutParams(dp(108),-1))
         body.addView(scroll,LinearLayout.LayoutParams(0,-1,1f))
         root.addView(body,LinearLayout.LayoutParams(-1,0,1f))
-        fun page(title:String,desc:String) { panel.removeAllViews(); panel.addView(label(title,17,Color.WHITE,true)); panel.addView(label(desc,10,muted).apply { setPadding(0,dp(3),0,dp(12)) }) }
+        fun page(title:String,desc:String) {
+            panel.removeAllViews()
+            panel.addView(label("▸  $title", 17, cyberAccent, true).apply { typeface = Typeface.MONOSPACE })
+            panel.addView(label(desc, 10, Color.rgb(157, 183, 190)).apply { setPadding(0, dp(4), 0, dp(12)) })
+        }
         fun item(title:String,desc:String="",click:()->Unit) {
-            val v=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; background=rounded(Color.rgb(40,43,55),10); setPadding(dp(10),dp(9),dp(10),dp(9)); setOnClickListener { click() } }
-            v.addView(label(title,12,Color.WHITE,true))
+            val v=LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = GradientDrawable().apply {
+                    setColor(Color.rgb(17, 31, 39)); cornerRadius = dp(9).toFloat()
+                    setStroke(dp(1), Color.argb(65, 65, 232, 166))
+                }
+                setPadding(dp(10), dp(9), dp(10), dp(9))
+                setOnClickListener { click() }
+            }
+            v.addView(label(title, 12, Color.WHITE, true).apply { typeface = Typeface.MONOSPACE })
             if(desc.isNotBlank()) v.addView(label(desc,9,muted).apply { setPadding(0,dp(3),0,0) })
             panel.addView(v,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(7) })
         }
-        fun navItem(name:String,open:()->Unit) { nav.addView(label(name,10,Color.WHITE,true).apply { setPadding(dp(7),dp(11),dp(3),dp(11)); setOnClickListener { open() } }) }
+        fun navItem(name:String,open:()->Unit) {
+            nav.addView(label("›  $name", 10, cyberAccent, true).apply {
+                typeface = Typeface.MONOSPACE
+                setPadding(dp(7), dp(11), dp(3), dp(11))
+                setOnClickListener { open() }
+            })
+        }
         navItem("Appearance") {
             page("Appearance","Themes, wallpaper, accent colours and translucent surfaces")
             item("Custom accent colour", "Current: ${prefs.getString("custom_accent", "Theme default") ?: "Theme default"} · changes highlighted desktop controls") {
@@ -1352,7 +1392,7 @@ class GnomeHomeActivity : Activity() {
             item("System settings","Open Android settings") { startActivity(Intent(Settings.ACTION_SETTINGS)) }
         }
         navItem("About") { page("About MT-Desk","MT-OS desktop shell"); item("Version","0.5.0-alpha") {}; item("Developer","Tinotenda Enock Mapfumo") {}; item("Device","${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}") {} }
-        page("Appearance","Wallpaper and desktop presentation")
+        page("Appearance","Wallpaper, themes, accent colours, windows, dock and desktop behaviour.  //  CUSTOMIZATION")
         footer = Button(this).apply { text="Close settings"; isAllCaps=false; setOnClickListener { dialog.dismiss() } }
         root.addView(footer,LinearLayout.LayoutParams(-1,dp(42)).apply { topMargin=dp(10) })
         val grip = label("◢",16,Color.LTGRAY,true).apply { gravity=Gravity.END; setPadding(dp(10),dp(4),dp(4),dp(2)) }
@@ -1624,9 +1664,9 @@ class GnomeHomeActivity : Activity() {
         }
         item.addView(label(glyph, 22, themeColors()[1], true).apply { gravity = Gravity.CENTER })
         item.addView(label(caption, 8, themeColors()[3], true).apply { gravity = Gravity.CENTER })
-        val lp = if (horizontal) LinearLayout.LayoutParams(0, -1, 1f)
+        val lp = if (horizontal) LinearLayout.LayoutParams(dp(66), -1)
             else LinearLayout.LayoutParams(-1, dp(58))
-        if (horizontal) lp.setMargins(dp(3), 0, dp(3), 0) else lp.bottomMargin = dp(8)
+        if (horizontal) lp.setMargins(dp(2), 0, dp(2), 0) else lp.bottomMargin = dp(8)
         dock.addView(item, lp)
     }
 
