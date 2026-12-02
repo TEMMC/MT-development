@@ -7,35 +7,44 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.text.InputType
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.mt.internetbridge.security.InvitationCrypto
 
 class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var link: TextView
+    private lateinit var password: EditText
     private var permissionRequestInProgress = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         status = TextView(this).apply { textSize=16f; text="Checking required permissions…" }
         link = TextView(this).apply { textSize=12f; setTextIsSelectable(true); text="Your nearby mesh invitation appears after startup." }
+        password = EditText(this).apply { hint="Invitation password"; setText("1*#Getinhere"); inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD }
         val start=Button(this).apply { text="Start / restore Sender" }
-        val share=Button(this).apply { text="Share mesh invitation" }
+        val share=Button(this).apply { text="Share password-protected invitation" }
         val layout=LinearLayout(this).apply {
             orientation=LinearLayout.VERTICAL; setPadding(28,36,28,28)
             addView(TextView(this@MainActivity).apply { text="MT Internet Bridge Sender"; textSize=23f })
             addView(status); addView(start)
             addView(TextView(this@MainActivity).apply { text="Nearby invitation"; textSize=17f })
-            addView(link); addView(share)
+            addView(link); addView(TextView(this@MainActivity).apply { text="Link password (Receiver must enter the same password)" }); addView(password); addView(share)
             addView(TextView(this@MainActivity).apply { text="The mesh relay stays active as an Android foreground service. Internet gateway forwarding is not included in this build." })
         }
         setContentView(layout)
         start.setOnClickListener { ensurePermissionsAndStart() }
         share.setOnClickListener {
             val value=link.text.toString()
-            if(value.startsWith("meshrabiya://")) startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,value),"Share nearby mesh invitation"))
-            else status.text="The Sender has not produced an invitation yet."
+            if(value.startsWith("meshrabiya://")) {
+                try {
+                    val protected=InvitationCrypto.encrypt(value,password.text.toString().toCharArray())
+                    startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,protected),"Share password-protected MT Bridge link"))
+                } catch(e:Exception) { status.text="Could not protect invitation: ${e.message}" }
+            } else status.text="The Sender has not produced an invitation yet."
         }
         ensurePermissionsAndStart()
     }
@@ -67,8 +76,7 @@ class MainActivity : Activity() {
         status.text="Starting local mesh relay…"
         window.decorView.postDelayed({
             refresh()
-            val current=status.text.toString()
-            if(current.startsWith("Mesh node")) {
+            if(status.text.toString().startsWith("Mesh node")) {
                 packageManager.setComponentEnabledSetting(ComponentName(this,"$packageName.Launcher"),PackageManager.COMPONENT_ENABLED_STATE_DISABLED,PackageManager.DONT_KILL_APP)
                 status.text="Sender is running in the background. Its launcher icon is hidden."
             }
