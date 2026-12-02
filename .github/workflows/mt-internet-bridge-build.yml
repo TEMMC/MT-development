@@ -1,0 +1,40 @@
+name: MT Internet Bridge Sender and Receiver
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - "android/internet-bridge/**"
+      - "android/settings.gradle.kts"
+      - ".github/workflows/mt-internet-bridge-build.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mt-internet-bridge-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build Sender and Receiver
+        working-directory: android
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          ./gradlew --no-daemon --stacktrace :internet-bridge:sender:assembleDebug :internet-bridge:receiver:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MT-Internet-Bridge-alpha
+          path: |
+            android/internet-bridge/sender/build/outputs/apk/debug/*.apk
+            android/internet-bridge/receiver/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
