@@ -56,11 +56,29 @@ class X11ServerService : Service() {
                 startLatch = created
                 serverHandler.post {
                     val success = try {
+                        if (!CmdEntryPoint.isNativeLoaded()) {
+                            throw IllegalStateException(
+                                "libXlorie could not be loaded: ${CmdEntryPoint.getNativeLoadError()}"
+                            )
+                        }
                         configureEnvironment()
                         Log.i(TAG, "Starting native X server in pid=${android.os.Process.myPid()}")
-                        // MT-OS uses direct touchscreen input. Disable the X
-                        // server cursor itself so no mouse arrow is composited.
-                        cmdEntryPoint.start(arrayOf(":0", "-nolock", "-legacy-drawing", "-nocursor", "-ac"))
+                        // Keep the bundled Termux:X11 server's proven startup flags.
+                        val accepted = cmdEntryPoint.start(arrayOf(":0", "-nolock", "-legacy-drawing", "-nocursor", "-ac"))
+                        if (!accepted) {
+                            throw IllegalStateException("libXlorie rejected the X server startup request")
+                        }
+                        val socket = File(filesDir, "tmp/.X11-unix/X0")
+                        val deadline = android.os.SystemClock.elapsedRealtime() + 10_000L
+                        while (!socket.exists() && android.os.SystemClock.elapsedRealtime() < deadline) {
+                            Thread.sleep(100)
+                        }
+                        if (!socket.exists()) {
+                            throw IllegalStateException(
+                                "X server returned success but did not create its Unix socket: ${socket.absolutePath}"
+                            )
+                        }
+                        Log.i(TAG, "X11 socket is ready: ${socket.absolutePath}")
                     } catch (error: Throwable) {
                         Log.e(TAG, "Native X server failed to start", error)
                         false
