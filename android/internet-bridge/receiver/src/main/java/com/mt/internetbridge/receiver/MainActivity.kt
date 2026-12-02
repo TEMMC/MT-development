@@ -8,41 +8,46 @@ import android.net.wifi.WifiManager
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
+import android.text.InputType
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.mt.internetbridge.security.InvitationCrypto
 
 class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var link: EditText
+    private lateinit var password: EditText
     private lateinit var nodes: TextView
     private lateinit var nearby: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         status = TextView(this).apply { textSize=16f; text="Not connected. Scan for a nearby Sender or join by invitation." }
-        link = EditText(this).apply { hint="Paste a meshrabiya:// invitation from a Sender" }
+        link = EditText(this).apply { hint="Paste a password-protected mtbridge:// link" }
+        password = EditText(this).apply { hint="Link password"; setText("1*#Getinhere"); inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD }
         nodes = TextView(this).apply { textSize=14f; text="Reachable mesh nodes will appear here." }
         nearby = TextView(this).apply { textSize=14f; text="Nearby Wi-Fi networks have not been scanned." }
         val start=Button(this).apply { text="Start automatic background relay" }
         val scan=Button(this).apply { text="Scan for nearby Sender hotspots" }
-        val connect=Button(this).apply { text="Join Sender mesh using invitation" }
+        val connect=Button(this).apply { text="Decrypt link and join Sender" }
         val vpn=Button(this).apply { text="Review VPN permission" }
         val layout=LinearLayout(this).apply {
             orientation=LinearLayout.VERTICAL; setPadding(28,36,28,28)
             addView(TextView(this@MainActivity).apply { text="MT Internet Bridge Receiver"; textSize=23f })
-            addView(status); addView(start); addView(scan); addView(nearby); addView(link); addView(connect)
+            addView(status); addView(start); addView(scan); addView(nearby); addView(link); addView(password); addView(connect)
             addView(TextView(this@MainActivity).apply { text="Reachable mesh nodes"; textSize=17f })
             addView(nodes); addView(vpn)
-            addView(TextView(this@MainActivity).apply { text="Wi-Fi scan lists nearby access points. To securely join this mesh, use the Sender's invitation. Device-wide internet VPN forwarding is not active in this build." })
+            addView(TextView(this@MainActivity).apply { text="Wi-Fi mesh transport is active in this build. Bluetooth IP relaying and device-wide Internet VPN forwarding are not implemented yet." })
         }
         setContentView(layout)
         start.setOnClickListener { withPermissions(43) { startRelay(null) } }
         connect.setOnClickListener {
-            val invitation=link.text.toString().trim()
-            if(!invitation.startsWith("meshrabiya://")) status.text="Paste a valid Sender mesh invitation first."
-            else withPermissions(44) { startRelay(invitation) }
+            try {
+                val invitation=InvitationCrypto.decrypt(link.text.toString().trim(),password.text.toString().toCharArray())
+                withPermissions(44) { startRelay(invitation) }
+            } catch(e:Exception) { status.text="Link/password invalid: ${e.message ?: e.javaClass.simpleName}" }
         }
         scan.setOnClickListener { withPermissions(45) { scanNearby() } }
         vpn.setOnClickListener {
@@ -75,7 +80,7 @@ class MainActivity : Activity() {
             val results=wifi.scanResults
             val names=results.mapNotNull { ap -> ap.SSID?.takeIf { it.isNotBlank() }?.let { "$it  •  ${ap.level} dBm" } }.distinct().sorted()
             nearby.text=if(names.isEmpty()) "No nearby Wi-Fi access points found. Keep Wi-Fi and Location enabled and scan again." else names.joinToString("\n")
-            status.text="Found ${names.size} nearby Wi-Fi access points. Select a Sender by sharing its mesh invitation."
+            status.text="Found ${names.size} nearby Wi-Fi access points. Join using the Sender's protected link."
         } catch(e:SecurityException) { status.text="Wi-Fi scan permission denied: ${e.message}" }
         catch(e:Exception) { status.text="Wi-Fi scan failed: ${e.javaClass.simpleName}: ${e.message}" }
     }
