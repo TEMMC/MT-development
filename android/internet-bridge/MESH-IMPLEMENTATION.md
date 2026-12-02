@@ -1,29 +1,23 @@
 # MT Internet Bridge — mesh implementation status
 
-## Architecture selected
+## Current transport
 
-The Android multi-hop data plane is based on UstadMobile/Meshrabiya, pinned to the published 0.1d11-snapshot artifact. It creates virtual IP addresses and routes TCP/UDP sockets across connected Wi-Fi Direct / local-only-hotspot hops. It does not require Google Play Services.
+The Android multi-hop virtual-IP layer uses UstadMobile/Meshrabiya, pinned in the repository. It provides Wi-Fi Direct / local-only-hotspot links and TCP/UDP virtual routing. Sender and Receiver run foreground mesh services and share/join a `meshrabiya://` invitation.
 
-The Sender and Receiver each run a foreground mesh service. The Sender starts a hotspot and publishes a meshrabiya:// invitation. The Receiver can join using that invitation, then participates as another mesh node. Mesh originator messages populate a reachable-node list, and the routing library forwards traffic over known next hops.
+The Android permission `WAKE_LOCK` is required by the mesh library and is declared in both application manifests. Without it, the library throws a SecurityException before mesh startup.
 
-## Automatic background relaying
+## Bluetooth limitation
 
-The service uses Android's connected-device foreground-service type and a persistent low-importance notification. It is started by the user from the app. Android permission prompts and foreground notifications remain visible by design. OEM battery management, Wi-Fi concurrency and Android background policy can still suspend radio operation.
+The pinned Meshrabiya revision exposes Bluetooth device-name metadata in its invitation model, but its AndroidVirtualNode does not establish a Bluetooth data-plane neighbor or route virtual IP packets over Bluetooth. The Bluetooth helper in that revision is only a skeleton. Therefore this build must not claim Bluetooth Internet sharing or Bluetooth mesh relaying. Implementing that requires a separate authenticated Bluetooth transport (for example, BLE discovery plus a classic Bluetooth or BLE-L2CAP data channel), socket adapters, routing integration, and physical-device tests. Wi-Fi is the only implemented mesh data transport.
 
-## Important limits
+## Security / password links
 
-- This implementation supplies the multi-hop radio/virtual-IP layer only.
-- It does not yet expose the Sender's mobile-data/Wi-Fi uplink as a SOCKS5 gateway.
-- The Receiver VPN service remains a consent placeholder; no TUN-to-SOCKS path is active yet.
-- The current first-hop join is by sharing/pasting a Meshrabiya invitation. Once joined, nodes advertised through the mesh are visible by virtual IP.
-- International delivery is possible only where a continuous chain of compatible, powered relay devices or external radio gateways exists. No software can create a physical radio link across an empty geographic gap.
+Raw Meshrabiya invitations contain connection configuration and must be shared only with trusted peers. A password prompt alone is not encryption or authentication at the mesh transport layer. Password-protected invitations need authenticated encryption and key derivation, with the Receiver verifying/decrypting before connecting. Do not embed a reusable plaintext password in a public URL or claim that a UI-only password gate secures the radio link.
 
-## Next required integration
+## Current limitations
 
-1. Sender SOCKS5 gateway with TCP CONNECT and UDP ASSOCIATE, bound to the Sender's upstream Android network.
-2. Receiver local SOCKS5 bridge that uses Meshrabiya's virtual TCP/UDP sockets to reach the selected Sender.
-3. Integrate the MIT-licensed hev-socks5-tunnel Android AAR with checksum verification, then hand its TUN file descriptor to the native engine.
-4. Authenticate Sender selection and gateway access; encrypt the relay path; add rate limits and user-visible sharing controls.
-5. Validate multi-hop routes and full TCP/UDP internet traffic on physical Android devices.
-
-A successful APK build is not proof of a working international deployment. Physical multi-device testing is mandatory.
+- This is the multi-hop radio/virtual-IP layer only; Sender internet gateway forwarding is not implemented.
+- Receiver VPN TUN forwarding is not implemented.
+- The current join path is Wi-Fi invitation based; no automatic secure Bluetooth fallback exists.
+- International reach requires a continuous chain of powered compatible relay devices or external gateways.
+- Physical testing is required for Wi-Fi station + hotspot concurrency and background operation on the Samsung A04e.
