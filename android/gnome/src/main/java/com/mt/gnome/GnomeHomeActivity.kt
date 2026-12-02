@@ -100,7 +100,7 @@ class GnomeHomeActivity : Activity() {
             screenReceiverRegistered = true
         } catch (_: Exception) { screenReceiverRegistered = false }
         activeWorkspace = prefs.getInt("active_workspace", 1).coerceIn(1, 4)
-        wallpaperName = prefs.getString("workspace_${activeWorkspace}_wallpaper", prefs.getString("wallpaper", prefs.getString("theme", "Aurora"))) ?: "Aurora"
+        wallpaperName = prefs.getString(workspacePrefKey("wallpaper"), prefs.getString("wallpaper", prefs.getString("theme", "Aurora"))) ?: "Aurora"
         applyOrientationPreference()
         window.statusBarColor = themeColors()[0]
         window.navigationBarColor = themeColors()[0]
@@ -164,7 +164,7 @@ class GnomeHomeActivity : Activity() {
             val uri=data?.data ?: return
             try {
                 contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                prefs.edit().putString("wallpaper_uri",uri.toString()).apply()
+                prefs.edit().putString(workspacePrefKey("wallpaper_uri"),uri.toString()).remove("wallpaper_uri").apply()
                 buildDesktop(); toast("Selected wallpaper applied")
             } catch(e:Exception) { toast("Could not apply wallpaper: ${e.message}") }
         }
@@ -187,7 +187,7 @@ class GnomeHomeActivity : Activity() {
 
     // Nature photographs are bundled into the APK, so wallpaper switching works offline.
     private fun wallpaperBackground(): Drawable {
-        val custom = prefs.getString("wallpaper_uri", null)
+        val custom = prefs.getString(workspacePrefKey("wallpaper_uri"), null) ?: if (activeWorkspace == 1) prefs.getString("wallpaper_uri", null) else null
         if (!custom.isNullOrBlank()) { try { return android.graphics.drawable.Drawable.createFromStream(contentResolver.openInputStream(Uri.parse(custom)), null) ?: GradientDrawable() } catch (_: Exception) {} }
         val imageName = when (wallpaperName) {
             "Forest" -> "forest.jpg"
@@ -380,7 +380,7 @@ class GnomeHomeActivity : Activity() {
             "Multimedia" -> "♫"
             "Office" -> "▤"
             "System" -> "⚙"
-            else -> "🐉"
+            else -> "🐧"
         }
         // Linux shortcuts use the same icon footprint and cell geometry as Android shortcuts.
         val iconSize = prefs.getInt("desktop_icon_size", 42).coerceIn(28, 64)
@@ -751,7 +751,7 @@ class GnomeHomeActivity : Activity() {
         }.toTypedArray()
         AlertDialog.Builder(this).setTitle("Switch desktop workspace").setItems(names) { _, which ->
             activeWorkspace = which + 1
-            wallpaperName = prefs.getString("workspace_${activeWorkspace}_wallpaper", "Aurora") ?: "Aurora"
+            wallpaperName = prefs.getString(workspacePrefKey("wallpaper"), prefs.getString("wallpaper", "Aurora")) ?: "Aurora"
             prefs.edit().putInt("active_workspace", activeWorkspace).apply()
             buildDesktop()
             Toast.makeText(this, (prefs.getString(workspacePrefKey("name"), "Workspace $activeWorkspace") ?: "Workspace $activeWorkspace") + " selected", Toast.LENGTH_SHORT).show()
@@ -819,7 +819,8 @@ class GnomeHomeActivity : Activity() {
             card.setOnClickListener {
                 wallpaperName = name
                 prefs.edit().putString("wallpaper", name)
-                    .putString("workspace_${activeWorkspace}_wallpaper", name)
+                    .putString(workspacePrefKey("wallpaper"), name)
+                    .remove(workspacePrefKey("wallpaper_uri"))
                     .remove("wallpaper_uri").apply()
                 buildDesktop()
                 dialog.dismiss()
