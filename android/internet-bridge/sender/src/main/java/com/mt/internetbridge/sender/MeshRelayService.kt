@@ -77,7 +77,7 @@ class MeshRelayService : Service() {
         return b.setContentTitle("MT Internet Bridge Sender").setContentText(text).setSmallIcon(android.R.drawable.stat_sys_upload).setOngoing(true).build()
     }
     private fun createNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CHANNEL_ID, "MT Internet Bridge relay", NotificationManager.IMPORTANCE_LOW))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CHANNEL_ID, "MT Internet Bridge relay", NotificationManager.IMPORTANCE_MIN).apply { setShowBadge(false); description = "Quiet system foreground-service indicator" })
     }
     private fun formatAddress(v: Int) = "${(v ushr 24) and 255}.${(v ushr 16) and 255}.${(v ushr 8) and 255}.${v and 255}"
     companion object { const val PREFS="mt_bridge_mesh_status"; const val NOTIFICATION_ID=4101; const val CHANNEL_ID="mt_bridge_mesh_sender" }
