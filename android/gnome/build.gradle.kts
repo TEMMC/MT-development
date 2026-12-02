@@ -60,9 +60,11 @@ android {
 }
 
 dependencies {
-    // Embedded X11 server and the shared Android-hosted graphics transport.
-    implementation(project(":x11-runtime"))
-    // Embedded Wayland compositor and the same shared Android-hosted graphics transport.
+    // This MT-Desk host currently uses the bundled upstream Termux:X11 JNI ABI
+    // (CmdEntryPoint + LorieView). Do not package MagicDesk's separate X11 ABI
+    // under the same libXlorie.so name: it exports X11Session/X11Server JNI,
+    // not com.termux.x11.CmdEntryPoint, and prevents the bundled server starting.
+    // Keep MagicDesk Wayland runtime independently available.
     implementation(project(":wayland-runtime"))
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.annotation:annotation:1.8.0")
