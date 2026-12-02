@@ -6,14 +6,15 @@ on:
       - "android/internet-bridge/**"
       - "android/settings.gradle.kts"
       - "android/build.gradle.kts"
-      - "vendor/Meshrabiya"\n      - "scripts/patch-meshrabiya-hotspot.py"
+      - "vendor/Meshrabiya"
+      - "scripts/patch-meshrabiya-hotspot.py"
       - ".gitmodules"
       - ".github/workflows/mt-internet-bridge-build.yml"
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: mt-internet-bridge-\${{ github.ref }}
+  group: mt-internet-bridge-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   build:
@@ -34,6 +35,8 @@ jobs:
         run: |
           test -f vendor/Meshrabiya/lib-meshrabiya/build.gradle
           git -C vendor/Meshrabiya rev-parse HEAD
+      - name: Patch Android 13/14 hotspot fallback
+        run: python3 scripts/patch-meshrabiya-hotspot.py
       - name: Build Sender and Receiver
         working-directory: android
         run: |
