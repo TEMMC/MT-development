@@ -100,7 +100,29 @@ class X11ServerService : Service() {
         }
     }
 
+    private fun copyAssetTree(assetPath: String, destination: File) {
+        val children = assets.list(assetPath) ?: emptyArray()
+        if (children.isEmpty()) {
+            assets.open(assetPath).use { input ->
+                destination.parentFile?.mkdirs()
+                destination.outputStream().use { output -> input.copyTo(output) }
+            }
+            return
+        }
+        destination.mkdirs()
+        children.forEach { child -> copyAssetTree("$assetPath/$child", File(destination, child)) }
+    }
+
+    private fun ensureBundledXkb() {
+        val destination = File(filesDir, "xkb-bundle/usr/share/X11/xkb")
+        if (File(destination, "rules/evdev").isFile &&
+            File(destination, "keycodes/evdev").isFile &&
+            File(destination, "symbols/us").isFile) return
+        copyAssetTree("xkb-bundle/usr/share/X11/xkb", destination)
+    }
+
     private fun configureEnvironment() {
+        ensureBundledXkb()
         val appTmpDir = File(filesDir, "tmp").apply { mkdirs() }
         File(appTmpDir, ".X11-unix").mkdirs()
         Os.setenv("TMPDIR", appTmpDir.absolutePath, true)
