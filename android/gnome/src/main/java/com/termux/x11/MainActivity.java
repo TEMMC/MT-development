@@ -15,6 +15,8 @@ public class MainActivity extends Activity {
     public static final String ACTION_CUSTOM = "com.termux.x11.ACTION_CUSTOM";
     
     private LorieView lorieView;
+    // Field read and updated by the upstream Xlorie renderer JNI heartbeat callback.
+    public volatile long lastServerHeartbeat = 0L;
     public interface KeyHandler {
         boolean handle(KeyEvent event);
     }
