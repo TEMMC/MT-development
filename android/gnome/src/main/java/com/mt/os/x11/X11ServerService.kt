@@ -108,8 +108,26 @@ class X11ServerService : Service() {
         Os.setenv("PREFIX", File(filesDir, "usr").absolutePath, true)
         Os.setenv("HOME", filesDir.absolutePath, true)
 
-        val xkbRoot = File(filesDir, "rootfs/usr/share/X11/xkb")
-        if (xkbRoot.exists()) Os.setenv("XKB_CONFIG_ROOT", xkbRoot.absolutePath, true)
+        // Xlorie reports JNI thread creation before Xorg initialization completes.
+        // Xorg exits immediately when XKB_CONFIG_ROOT is absent or incomplete.
+        // Prefer installed distro data, then legacy rootfs, then the APK-bundled copy.
+        val xkbCandidates = listOf(
+            File(filesDir, "rootfs/usr/share/X11/xkb"),
+            File("/data/local/mt-os/distros/debian/usr/share/X11/xkb"),
+            File("/data/local/mt-os/distros/ubuntu/usr/share/X11/xkb"),
+            File("/data/local/mt-os/distros/alpine/usr/share/X11/xkb"),
+            File(filesDir, "xkb-bundle/usr/share/X11/xkb")
+        )
+        val xkbRoot = xkbCandidates.firstOrNull { candidate ->
+            File(candidate, "rules/evdev").isFile &&
+                File(candidate, "keycodes/evdev").isFile &&
+                File(candidate, "symbols/us").isFile
+        } ?: throw IllegalStateException(
+            "XKB keyboard data is missing. Checked: " + xkbCandidates.joinToString()
+        )
+        Os.setenv("XKB_CONFIG_ROOT", xkbRoot.absolutePath, true)
+        Os.setenv("TERMUX_X11_DEBUG", "1", true)
+        Log.i(TAG, "Using XKB_CONFIG_ROOT=" + xkbRoot.absolutePath)
 
         val staleSocket = File(appTmpDir, ".X11-unix/X0")
         if (staleSocket.exists() && !staleSocket.delete()) {
