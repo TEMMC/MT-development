@@ -79,6 +79,7 @@ class X11ServerService : Service() {
                             )
                         }
                         Log.i(TAG, "X11 socket is ready: ${socket.absolutePath}")
+                        true
                     } catch (error: Throwable) {
                         Log.e(TAG, "Native X server failed to start", error)
                         false
