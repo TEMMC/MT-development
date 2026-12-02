@@ -55,7 +55,12 @@ class LinuxDisplayHostActivity : Activity() {
             true
         }
         display.setOnKeyListener { _, keyCode, event ->
-            display.sendKeyEvent(event.scanCode, keyCode, event.action == android.view.KeyEvent.ACTION_DOWN)
+            if (keyCode == android.view.KeyEvent.KEYCODE_BACK && event.action == android.view.KeyEvent.ACTION_UP) {
+                finish()
+                true
+            } else {
+                display.sendKeyEvent(event.scanCode, keyCode, event.action == android.view.KeyEvent.ACTION_DOWN)
+            }
         }
 
         display.holder.addCallback(object : android.view.SurfaceHolder.Callback {
@@ -120,6 +125,12 @@ class LinuxDisplayHostActivity : Activity() {
             status.visibility = TextView.VISIBLE
             status.text = "DISPLAY STARTUP FAILED\n$message"
         }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        // Leave the Linux display/terminal screen and return to the MT-Desk desktop.
+        finish()
     }
 
     override fun onDestroy() {
