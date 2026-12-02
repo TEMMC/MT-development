@@ -901,6 +901,9 @@ public class LorieView extends SurfaceView implements InputStub {
         }
     }
 
+    // Upstream Xlorie sends completion for renderer synchronization requests here.
+    @Keep public void onSyncReply(int serial) { }
+
     public void handleClipboardChange() {
         checkForClipboardChange();
     }
