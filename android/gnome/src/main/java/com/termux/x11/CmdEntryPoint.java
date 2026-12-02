@@ -20,12 +20,27 @@ public class CmdEntryPoint {
     @SuppressWarnings("unused")
     private void sendBroadcastDelayed() {}
 
+    private static volatile boolean nativeLoaded;
+    private static volatile String nativeLoadError = "";
+
+    public static boolean isNativeLoaded() {
+        return nativeLoaded;
+    }
+
+    public static String getNativeLoadError() {
+        return nativeLoadError;
+    }
+
     static {
         try {
             System.loadLibrary("Xlorie");
+            nativeLoaded = true;
             Log.i("CmdEntryPoint", "libXlorie loaded natively!");
-        } catch (Exception e) {
-            Log.e("CmdEntryPoint", "Failed to load libXlorie", e);
+        } catch (Throwable error) {
+            nativeLoaded = false;
+            nativeLoadError = error.getClass().getSimpleName() + ": " +
+                    (error.getMessage() == null ? "no detail" : error.getMessage());
+            Log.e("CmdEntryPoint", "Failed to load libXlorie", error);
         }
     }
 }
