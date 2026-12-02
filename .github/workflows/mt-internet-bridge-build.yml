@@ -6,7 +6,7 @@ on:
       - "android/internet-bridge/**"
       - "android/settings.gradle.kts"
       - "android/build.gradle.kts"
-      - "vendor/Meshrabiya"
+      - "vendor/Meshrabiya"\n      - "scripts/patch-meshrabiya-hotspot.py"
       - ".gitmodules"
       - ".github/workflows/mt-internet-bridge-build.yml"
   workflow_dispatch:
