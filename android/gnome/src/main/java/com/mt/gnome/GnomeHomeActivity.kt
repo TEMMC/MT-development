@@ -58,7 +58,7 @@ class GnomeHomeActivity : Activity() {
     private var activeWorkspace = 1
     private val wallpaperRequest = 4102
     companion object { private const val KEY_SCREEN_OFF_LOCK_DELAY = "screen_off_lock_delay_seconds" }
-    private data class LinuxDesktopApp(val distro: String, val name: String, val desktopId: String, val exec: String, val categories: String = "")
+    private data class LinuxDesktopApp(val distro: String, val name: String, val desktopId: String, val exec: String, val categories: String = "", val iconBitmap: android.graphics.Bitmap? = null)
     private var linuxApps: List<LinuxDesktopApp> = emptyList()
     private var linuxScanRunning = false
     private var lockScreenLaunching = false
@@ -367,6 +367,21 @@ class GnomeHomeActivity : Activity() {
             setOnClickListener { launchLinuxApp(app) }
             setOnLongClickListener { confirmRemoveShortcut(key, app.name); true }
         }
+        if (app.iconBitmap != null) {
+            val iconSize = prefs.getInt("desktop_icon_size", 42).coerceIn(28, 64)
+            cell.addView(ImageView(this).apply {
+                setImageBitmap(app.iconBitmap)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+            }, LinearLayout.LayoutParams(dp(iconSize), dp(iconSize)))
+            if (prefs.getBoolean("desktop_icon_labels", true)) cell.addView(label(app.name, 9, Color.WHITE, true).apply {
+                gravity = Gravity.CENTER; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END
+            }, LinearLayout.LayoutParams(-1, dp(32)))
+            grid.addView(cell, GridLayout.LayoutParams().apply {
+                width = dp(92); height = dp(94); columnSpec = GridLayout.spec(GridLayout.UNDEFINED)
+                setMargins(dp(4), dp(4), dp(4), dp(4))
+            })
+            return
+        }
         val glyph = when (linuxAppCategory(app)) {
             "Information Gathering" -> "⌕"
             "Vulnerability Analysis" -> "⚠"
@@ -408,13 +423,21 @@ class GnomeHomeActivity : Activity() {
                 "N=\$(awk -F= '/^Name=/{print substr(\$0,index(\$0,\"=\")+1);exit}' \"\$F\"); " +
                 "E=\$(awk -F= '/^Exec=/{print substr(\$0,index(\$0,\"=\")+1);exit}' \"\$F\"); " +
                 "C=\$(awk -F= '/^Categories=/{print substr(\$0,index(\$0,\"=\")+1);exit}' \"\$F\"); " +
+                "I=\$(awk -F= '/^Icon=/{print substr(\$0,index(\$0,\"=\")+1);exit}' \"\$F\"); " +
                 "H=\$(awk -F= '/^(NoDisplay|Hidden)=/{if(\$2==\"true\") print \"yes\"}' \"\$F\" | head -n1); " +
                 "[ -n \"\$N\" ] && [ -n \"\$E\" ] && [ -z \"\$H\" ] || continue; " +
-                "B=\$(basename \"\$F\" .desktop); printf '%s\\t%s\\t%s\\t%s\\t%s\\n' \"\$D\" \"\$N\" \"\$B\" \"\$E\" \"\$C\"; done; done"
+                "ICONFILE=\"\"; case \"\$I\" in /*) [ -f \"\$I\" ] && ICONFILE=\"\$I\";; *) for Q in \"\$R/usr/share/icons/hicolor/64x64/apps/\$I.png\" \"\$R/usr/share/icons/hicolor/48x48/apps/\$I.png\" \"\$R/usr/share/pixmaps/\$I.png\" \"\$R/usr/share/pixmaps/\$I\"; do [ -f \"\$Q\" ] && { ICONFILE=\"\$Q\"; break; }; done;; esac; " +
+                "ICON64=\"\"; [ -z \"\$ICONFILE\" ] || ICON64=\$(base64 \"\$ICONFILE\" 2>/dev/null | tr -d '\\n'); " +
+                "B=\$(basename \"\$F\" .desktop); printf '%s\\t%s\\t%s\\t%s\\t%s\\t%s\\n' \"\$D\" \"\$N\" \"\$B\" \"\$E\" \"\$C\" \"\$ICON64\"; done; done"
             val result = RootWindowBridge(this).runRoot(script)
             val parsed: List<LinuxDesktopApp> = result.lineSequence().mapNotNull { line ->
                 val p = line.split('\t')
-                if (p.size >= 4 && p[1].isNotBlank() && p[2].isNotBlank()) LinuxDesktopApp(p[0], p[1], p[2], p[3], p.getOrElse(4) { "" }) else null
+                if (p.size >= 4 && p[1].isNotBlank() && p[2].isNotBlank()) {
+                    val icon = p.getOrNull(5)?.takeIf { it.isNotBlank() }?.let { encoded ->
+                        try { android.graphics.BitmapFactory.decodeByteArray(android.util.Base64.decode(encoded, android.util.Base64.DEFAULT), 0, android.util.Base64.decode(encoded, android.util.Base64.DEFAULT).size) } catch (_: Exception) { null }
+                    }
+                    LinuxDesktopApp(p[0], p[1], p[2], p[3], p.getOrElse(4) { "" }, icon)
+                } else null
             }.distinctBy { it.distro + ":" + it.desktopId }
                 .sortedBy { it.name.lowercase(Locale.getDefault()) }
                 .toList()
