@@ -21,12 +21,16 @@ class LinuxDisplayHostActivity : Activity() {
     private var client: X11ServiceClient? = null
     private val launched = AtomicBoolean(false)
     private var distro: String = "debian"
+    private var desktopId: String? = null
+    private var appLabel: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = Color.BLACK
         window.navigationBarColor = Color.BLACK
         distro = intent.getStringExtra(EXTRA_DISTRO) ?: "debian"
+        desktopId = intent.getStringExtra(EXTRA_DESKTOP_ID)?.takeIf { it.isNotBlank() }
+        appLabel = intent.getStringExtra(EXTRA_APP_LABEL)?.takeIf { it.isNotBlank() }
 
         MainActivity.getInstance().initLorieView(this)
         display = MainActivity.getInstance().getLorieView()
@@ -108,12 +112,18 @@ class LinuxDisplayHostActivity : Activity() {
                 runOnUiThread { showFailure("X11 server reported ready but did not create its Unix socket: ${socket.absolutePath}") }
                 return@Thread
             }
-            val result = LinuxDistroLauncher.launchGnomeTerminal(distro)
+            val targetId = desktopId
+            val result = if (targetId.isNullOrBlank()) {
+                LinuxDistroLauncher.launchGnomeTerminal(distro)
+            } else {
+                LinuxDistroLauncher.launchDesktopEntry(distro, targetId)
+            }
             runOnUiThread {
-                if (result.first != 0) showFailure(result.second.ifBlank { "Linux GUI application failed to launch (exit ${result.first})." })
-                else {
+                if (result.first != 0) {
+                    showFailure(result.second.ifBlank { "Linux GUI application failed to launch (exit ${result.first})." })
+                } else {
                     status.visibility = TextView.VISIBLE
-                    status.text = "GNOME Terminal started · X11 display :0"
+                    status.text = if (targetId.isNullOrBlank()) "GNOME Terminal started · X11 display :0" else "${appLabel ?: targetId} launch requested · X11 display :0"
                     display.postDelayed({ status.visibility = TextView.GONE }, 4000)
                 }
             }
@@ -141,6 +151,8 @@ class LinuxDisplayHostActivity : Activity() {
 
     companion object {
         const val EXTRA_DISTRO = "com.mt.gnome.extra.DISTRO"
+        const val EXTRA_DESKTOP_ID = "com.mt.gnome.extra.DESKTOP_ID"
+        const val EXTRA_APP_LABEL = "com.mt.gnome.extra.APP_LABEL"
         private const val TAG = "MT-Desk.DisplayHost"
     }
 }
