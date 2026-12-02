@@ -69,6 +69,11 @@ class DistroCatalogActivity : Activity() {
         }.apply { isDaemon = true; start() }
     }
 
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        finish()
+    }
+
     private fun root(id: String) = if (id == "alpine") alpineRoot else "/data/local/mt-os/distros/$id"
     // 0 = not installed, 1 = installed without GNOME Terminal, 2 = GNOME Terminal installed.
     private fun distroState(id: String): Int {
