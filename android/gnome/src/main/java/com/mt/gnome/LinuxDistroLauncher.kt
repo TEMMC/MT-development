@@ -86,8 +86,7 @@ internal object LinuxDistroLauncher {
             : > "${'$'}R/tmp/.X11-unix/X0"
             "${'$'}BB" mount --bind "${'$'}HOST_SOCKET" "${'$'}R/tmp/.X11-unix/X0"
             exec chroot "${'$'}R" /bin/sh -c 'export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; export HOME=/root USER=root LOGNAME=root DISPLAY=:0; unset WAYLAND_DISPLAY; exec /bin/sh -c "${'$'}1"' _ "${'$'}CMD"
-        """ .trimIndent()
-        val script = """
+        """.trimIndent()
         val script = """
             PATH=/system/bin:/system/xbin:/sbin:/data/adb/magisk:/vendor/bin:/product/bin:${'$'}PATH
             export PATH
