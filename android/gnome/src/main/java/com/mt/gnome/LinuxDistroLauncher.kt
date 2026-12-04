@@ -65,7 +65,7 @@ internal object LinuxDistroLauncher {
         val bbPath = "/data/adb/magisk/busybox"
         val inner = """
             set -eu
-BB="${'            "${'$'}BB" mount --make-rprivate /
+BB="${'$'}1";R="${'$'}2";CMD="${'$'}3";HOST_SOCKET_DIR="${'$'}4"
             test -x "${'$'}R/bin/sh" || { echo "Linux rootfs is missing /bin/sh: ${'$'}R"; exit 127; }
             mkdir -p "${'$'}R/dev" "${'$'}R/proc" "${'$'}R/sys" "${'$'}R/run" "${'$'}R/tmp"
             "${'$'}BB" mount -t tmpfs -o mode=755,nosuid tmpfs "${'$'}R/dev"
@@ -85,8 +85,10 @@ BB="${'            "${'$'}BB" mount --make-rprivate /
             ln -sf /proc/self/fd/2 "${'$'}R/dev/stderr"
             "${'$'}BB" mount -t proc proc "${'$'}R/proc"
             "${'$'}BB" mount -t sysfs sysfs "${'$'}R/sys"
-mkdir-p"${'            exec chroot "${'$'}R" /bin/sh -c 'export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; export HOME=/root USER=root LOGNAME=root DISPLAY=:0; unset WAYLAND_DISPLAY; exec /bin/sh -c "${'$'}1"' _ "${'$'}CMD"
-        """.trimIndent()
+mkdir-p"${'$'}R/tmp/.X11-unix"
+"${'$'}BB"mount--bind"${'$'}HOST_SOCKET_DIR""${'$'}R/tmp/.X11-unix"
+test-S"${'$'}R/tmp/.X11-unix/X0"||{echo"X11socketdidnotappearinsideLinuxrootfs";exit125;}
+execchroot"${'$'}R"/bin/sh-c'exportPATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin;exportHOME=/rootUSER=rootLOGNAME=rootDISPLAY=:0;unsetWAYLAND_DISPLAY;exec/bin/sh-c"${'$'}1"'_"${'$'}CMD
         val script = """
             PATH=/system/bin:/system/xbin:/sbin:/data/adb/magisk:/vendor/bin:/product/bin:${'$'}PATH
             export PATH
