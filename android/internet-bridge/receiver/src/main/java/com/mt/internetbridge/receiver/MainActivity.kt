@@ -51,7 +51,6 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         p2p = WifiDirectClient(this)
         status = TextView(this).apply { textSize = 16f; text = "Discover nearby MT Internet Bridge Senders using Wi-Fi Direct." }
-        speedView = TextView(this).apply { textSize = 20f; text = "Incoming data\nWaiting for VPN traffic…\nTotal received: 0 B"; setPadding(0, 20, 0, 20) }
         speedMeter = TextView(this).apply {
             textSize = 18f
             setPadding(16, 18, 16, 18)
@@ -134,7 +133,7 @@ class MainActivity : Activity() {
             if (bytes != TrafficStats.UNSUPPORTED.toLong()) return bytes
         }
         val uidBytes = TrafficStats.getUidRxBytes(Process.myUid())
-        return if (uidBytes == TrafficStats.UNSUPPORTED) -1L else uidBytes
+        return if (uidBytes == TrafficStats.UNSUPPORTED.toLong()) -1L else uidBytes
     }
 
     private fun findPeerInterface(host: String): String? {
