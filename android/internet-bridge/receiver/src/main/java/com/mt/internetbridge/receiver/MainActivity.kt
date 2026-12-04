@@ -21,6 +21,10 @@ import android.text.InputType
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
+import java.util.Locale
 import android.widget.TextView
 import java.net.InetAddress
 import java.util.Locale
@@ -29,6 +33,16 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var speedMeter: TextView
     private lateinit var peersView: LinearLayout
+    private lateinit var speedView: TextView
+    private var speedReceiverRegistered = false
+    private val speedReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action != BridgeVpnService.ACTION_SPEED) return
+            val bytes = intent.getLongExtra(BridgeVpnService.EXTRA_RX_BYTES, 0L)
+            val rate = intent.getLongExtra(BridgeVpnService.EXTRA_RX_BPS, 0L)
+            speedView.text = "Incoming data\n" + formatRate(rate) + "\nTotal received: " + formatBytes(bytes)
+        }
+    }
     private var p2p: WifiDirectClient? = null
     private var peers: List<WifiP2pDevice> = emptyList()
     private var pendingHost: String? = null
@@ -52,6 +66,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         p2p = WifiDirectClient(this)
         status = TextView(this).apply { textSize = 16f; text = "Discover nearby MT Internet Bridge Senders using Wi-Fi Direct." }
+        speedView = TextView(this).apply { textSize = 20f; text = "Incoming data\nWaiting for VPN traffic…\nTotal received: 0 B"; setPadding(0, 20, 0, 20) }
         speedMeter = TextView(this).apply {
             textSize = 18f
             setPadding(16, 18, 16, 18)
@@ -174,6 +189,36 @@ class MainActivity : Activity() {
         bytes >= 1_000_000L -> String.format(Locale.getDefault(), "%.2f MB", bytes / 1_000_000.0)
         bytes >= 1_000L -> String.format(Locale.getDefault(), "%.1f KB", bytes / 1_000.0)
         else -> "$bytes B"
+    }
+
+
+    override fun onStart() {
+        super.onStart()
+        val filter = IntentFilter(BridgeVpnService.ACTION_SPEED)
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(speedReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        else registerReceiver(speedReceiver, filter)
+        speedReceiverRegistered = true
+    }
+
+    override fun onStop() {
+        if (speedReceiverRegistered) {
+            unregisterReceiver(speedReceiver)
+            speedReceiverRegistered = false
+        }
+        super.onStop()
+    }
+
+    private fun formatRate(bytesPerSecond: Long): String {
+        val bits = bytesPerSecond * 8.0
+        return if (bits >= 1_000_000) String.format(Locale.US, "%.2f Mbps", bits / 1_000_000)
+        else String.format(Locale.US, "%.0f Kbps", bits / 1_000)
+    }
+
+    private fun formatBytes(bytes: Long): String = when {
+        bytes >= 1_073_741_824L -> String.format(Locale.US, "%.2f GB", bytes / 1_073_741_824.0)
+        bytes >= 1_048_576L -> String.format(Locale.US, "%.2f MB", bytes / 1_048_576.0)
+        bytes >= 1024L -> String.format(Locale.US, "%.1f KB", bytes / 1024.0)
+        else -> bytes.toString() + " B"
     }
 
     private fun withPermissions(action: () -> Unit) {
