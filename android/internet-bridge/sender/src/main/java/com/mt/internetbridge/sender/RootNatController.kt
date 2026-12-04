@@ -44,12 +44,9 @@ internal class RootNatController {
     fun disable(): Result {
         val script = """
             set +e
-            P2P_LINE="$(ip -o -4 addr show | awk '\$2 ~ /^p2p/ && \$3 == "inet" {print \$2, \$4; exit}')"
-            if [ -n "$P2P_LINE" ]; then set -- $P2P_LINE; CIDR="$2"; else CIDR=""; fi
-            UP="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if(\$i=="dev"){print \$(i+1); exit}}')"
-            if [ -n "$CIDR" ] && [ -n "$UP" ]; then
-              iptables -w -t nat -D POSTROUTING -s "$CIDR" -o "$UP" -j MASQUERADE 2>/dev/null
-            fi
+            iptables -w -t nat -D POSTROUTING -j MTBRIDGE_NAT 2>/dev/null
+            iptables -w -t nat -F MTBRIDGE_NAT 2>/dev/null
+            iptables -w -t nat -X MTBRIDGE_NAT 2>/dev/null
             iptables -w -D FORWARD -j MTBRIDGE_FWD 2>/dev/null
             iptables -w -F MTBRIDGE_FWD 2>/dev/null
             iptables -w -X MTBRIDGE_FWD 2>/dev/null
