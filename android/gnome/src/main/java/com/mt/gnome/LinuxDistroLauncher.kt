@@ -149,12 +149,12 @@ internal object LinuxDistroLauncher {
             test -S /run/user/0/wayland-0 || { echo 'Wayland socket is missing'; exit 1; }
             test -f /run/user/0/mt-weston.pid || { echo 'Weston PID file is missing'; exit 1; }
             test -s /run/user/0/mt-xwayland-display || { echo 'Xwayland display is missing'; exit 1; }
-            display=\$(cat /run/user/0/mt-xwayland-display)
-            display_number=\${display#:}
-            test -S "/tmp/.X11-unix/X\$display_number" || { echo 'Xwayland Unix socket is missing'; exit 1; }
-            pid=\$(cat /run/user/0/mt-weston.pid)
-            kill -0 "\$pid" 2>/dev/null || { echo 'Weston process is not alive'; exit 1; }
-            echo "Wayland and Xwayland are healthy (Weston PID \$pid, display \$display)"
+            display=${'$'}(cat /run/user/0/mt-xwayland-display)
+            display_number=${'$'}{display#:}
+            test -S "/tmp/.X11-unix/X${'$'}display_number" || { echo 'Xwayland Unix socket is missing'; exit 1; }
+            pid=${'$'}(cat /run/user/0/mt-weston.pid)
+            kill -0 "${'$'}pid" 2>/dev/null || { echo 'Weston process is not alive'; exit 1; }
+            echo "Wayland and Xwayland are healthy (Weston PID ${'$'}pid, display ${'$'}display)"
         """.trimIndent()
         return runCommand(id, command, 15)
     }
