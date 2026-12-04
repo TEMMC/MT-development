@@ -140,7 +140,7 @@ internal class Socks5Gateway(context: Context) : Closeable {
                     relay.receive(packet)
                     if (packet.address != clientAddress) continue
                     val parsed = parseUdp(packet.data, packet.length) ?: continue
-                    val remote = network.socketFactory.createDatagramSocket()
+                    val remote = DatagramSocket(null).apply { network.bindSocket(this); bind(InetSocketAddress(0)) }
                     upstreamSockets.add(remote)
                     remote.soTimeout = 3_000
                     remote.send(DatagramPacket(parsed.payload, parsed.payload.size, InetAddress.getByName(parsed.host), parsed.port))
