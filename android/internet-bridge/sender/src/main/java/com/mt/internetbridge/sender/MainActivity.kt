@@ -22,7 +22,7 @@ class MainActivity : Activity() {
             val current = prefs.getString("status", "Sender is starting…") ?: "Sender is starting…"
             status.text = current
             if (current.startsWith("Mesh node")) {
-                hideLauncherAndOpenAppInfo()
+                hideLauncherAfterStart()
             } else if (startupChecks++ < 30 && !current.contains("failed", ignoreCase = true) &&
                 !current.contains("could not start", ignoreCase = true)) {
                 window.decorView.postDelayed(this, 1000)
@@ -44,7 +44,7 @@ class MainActivity : Activity() {
             addView(status)
             addView(start)
             addView(TextView(this@MainActivity).apply {
-                text = "When the Sender relay is running, its launcher icon is hidden and Android App info opens. Manage or uninstall it from Settings > Apps."
+                text = "The Sender runs as a background mesh service. Its launcher icon is hidden after startup. To manage or uninstall it, open Android Settings > Apps manually."
             })
         }
         setContentView(layout)
