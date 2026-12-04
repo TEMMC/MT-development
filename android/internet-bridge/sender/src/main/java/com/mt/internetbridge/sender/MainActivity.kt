@@ -98,7 +98,7 @@ class MainActivity : Activity() {
         window.decorView.postDelayed(startupCheck, 1000)
     }
 
-    private fun hideLauncherAndOpenAppInfo() {
+    private fun hideLauncherAfterStart() {
         val alias = ComponentName(this, "$packageName.Launcher")
         try {
             packageManager.setComponentEnabledSetting(
