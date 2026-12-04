@@ -21,7 +21,7 @@ internal class WifiDirectClient(context: Context) {
     }
 
     fun connect(device: WifiP2pDevice, onConnected: (String) -> Unit, onError: (String) -> Unit) {
-        val config = WifiP2pConfig.Builder().setDeviceAddress(device.deviceAddress).build()
+        val config = WifiP2pConfig().apply { deviceAddress = device.deviceAddress }
         manager.connect(channel, config, action(onError) {
             manager.requestConnectionInfo(channel) { info ->
                 val host = info.groupOwnerAddress?.hostAddress
