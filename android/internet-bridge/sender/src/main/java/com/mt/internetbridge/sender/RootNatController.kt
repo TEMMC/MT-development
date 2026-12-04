@@ -28,7 +28,9 @@ internal class RootNatController {
             iptables -w -C FORWARD -j MTBRIDGE_FWD 2>/dev/null || iptables -w -I FORWARD 1 -j MTBRIDGE_FWD
             iptables -w -A MTBRIDGE_FWD -i "$DOWN" -o "$UP" -s "$CIDR" -j ACCEPT
             iptables -w -A MTBRIDGE_FWD -i "$UP" -o "$DOWN" -d "$CIDR" -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
-            iptables -w -t nat -C POSTROUTING -s "$CIDR" -o "$UP" -j MASQUERADE 2>/dev/null || iptables -w -t nat -A POSTROUTING -s "$CIDR" -o "$UP" -j MASQUERADE
+            iptables -w -t nat -N MTBRIDGE_NAT 2>/dev/null || iptables -w -t nat -F MTBRIDGE_NAT
+            iptables -w -t nat -C POSTROUTING -j MTBRIDGE_NAT 2>/dev/null || iptables -w -t nat -I POSTROUTING 1 -j MTBRIDGE_NAT
+            iptables -w -t nat -A MTBRIDGE_NAT -s "$CIDR" -o "$UP" -j MASQUERADE
             echo "MTBRIDGE_NAT_OK $DOWN $CIDR $UP"
         """.trimIndent()
         val result = runRoot(script)
