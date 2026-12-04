@@ -13,6 +13,7 @@ import android.util.Log
 /** Non-root Wi-Fi Direct group owner. No Android hotspot/tethering or su calls. */
 class MeshRelayService : Service() {
     private var gateway: WifiDirectGateway? = null
+    private var socks: Socks5Gateway? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -27,7 +28,12 @@ class MeshRelayService : Service() {
         if (gateway == null) {
             gateway = WifiDirectGateway(this)
             gateway?.createGroup { ok, message ->
-                updateStatus(if (ok) "$message • SOCKS5 gateway is not yet active" else message)
+                updateStatus(message)
+                if (ok) {
+                    socks = Socks5Gateway(this).also { server ->
+                        server.start { status -> updateStatus(status) }
+                    }
+                }
             }
         }
         return START_STICKY
@@ -41,6 +47,8 @@ class MeshRelayService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        socks?.close()
+        socks = null
         gateway?.removeGroup()
         gateway = null
         super.onDestroy()
