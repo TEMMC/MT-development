@@ -47,18 +47,18 @@ internal object LinuxDistroLauncher {
 
     /** Provision graphics tools in minimal guest root filesystems on first launch. */
     fun ensureGraphicsPackages(id: String, wayland: Boolean): Pair<Int, String> {
-        val required = if (wayland) "weston Xwayland xdpyinfo" else "xdpyinfo"
+        val required = if (wayland) "weston Xwayland xdpyinfo gtk-launch" else "xdpyinfo"
         val packageCommand = when (id) {
-            "debian", "ubuntu", "kali" -> "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y " + (if (wayland) "weston xwayland x11-utils dbus-daemon" else "x11-utils")
-            "alpine" -> "apk update && apk add " + (if (wayland) "weston xwayland xdpyinfo dbus" else "xdpyinfo")
-            "arch" -> "pacman -Sy --noconfirm " + (if (wayland) "weston xorg-xwayland xorg-xdpyinfo dbus" else "xorg-xdpyinfo")
-            "fedora", "rocky" -> "dnf install -y " + (if (wayland) "weston xorg-x11-server-Xwayland xorg-x11-utils dbus-daemon" else "xorg-x11-utils")
-            "void" -> "xbps-install -Sy " + (if (wayland) "weston xwayland xdpyinfo dbus" else "xdpyinfo")
-            "opensuse" -> "zypper --non-interactive refresh && zypper --non-interactive install " + (if (wayland) "weston xwayland xdpyinfo dbus-1" else "xdpyinfo")
-            "gentoo" -> "emerge --sync && emerge --ask=n " + (if (wayland) "gui-wm/weston x11-base/xwayland x11-apps/xdpyinfo sys-apps/dbus" else "x11-apps/xdpyinfo")
+            "debian", "ubuntu", "kali" -> "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y " + (if (wayland) "weston xwayland x11-utils dbus-daemon libgtk-3-bin" else "x11-utils libgtk-3-bin")
+            "alpine" -> "apk update && apk add " + (if (wayland) "weston xwayland xdpyinfo dbus gtk+3" else "xdpyinfo gtk+3")
+            "arch" -> "pacman -Sy --noconfirm " + (if (wayland) "weston xorg-xwayland xorg-xdpyinfo dbus gtk3" else "xorg-xdpyinfo gtk3")
+            "fedora", "rocky" -> "dnf install -y " + (if (wayland) "weston xorg-x11-server-Xwayland xorg-x11-utils dbus-daemon gtk3" else "xorg-x11-utils gtk3")
+            "void" -> "xbps-install -Sy " + (if (wayland) "weston xwayland xdpyinfo dbus gtk+3" else "xdpyinfo gtk+3")
+            "opensuse" -> "zypper --non-interactive refresh && zypper --non-interactive install " + (if (wayland) "weston xwayland xdpyinfo dbus-1 gtk3-tools" else "xdpyinfo gtk3-tools")
+            "gentoo" -> "emerge --sync && emerge --ask=n " + (if (wayland) "gui-wm/weston x11-base/xwayland x11-apps/xdpyinfo sys-apps/dbus x11-libs/gtk+:3" else "x11-apps/xdpyinfo x11-libs/gtk+:3")
             else -> return Pair(127, "Automatic graphics provisioning is not configured for '$id'. Install: $required")
         }
-        val check = if (wayland) "command -v weston >/dev/null 2>&1 && (command -v Xwayland >/dev/null 2>&1 || command -v Xwayland.wrap >/dev/null 2>&1) && command -v xdpyinfo >/dev/null 2>&1" else "command -v xdpyinfo >/dev/null 2>&1"
+        val check = if (wayland) "command -v weston >/dev/null 2>&1 && (command -v Xwayland >/dev/null 2>&1 || command -v Xwayland.wrap >/dev/null 2>&1) && command -v xdpyinfo >/dev/null 2>&1 && command -v gtk-launch >/dev/null 2>&1" else "command -v xdpyinfo >/dev/null 2>&1 && command -v gtk-launch >/dev/null 2>&1"
         val waylandCheck = if (wayland) listOf(
             "command -v weston >/dev/null 2>&1 || { echo 'Weston is still missing after package installation'; exit 127; }",
             "command -v Xwayland >/dev/null 2>&1 || command -v Xwayland.wrap >/dev/null 2>&1 || { echo 'Xwayland is still missing after package installation'; exit 127; }"
@@ -72,6 +72,7 @@ internal object LinuxDistroLauncher {
                 $packageCommand
             fi
             command -v xdpyinfo >/dev/null 2>&1 || { echo 'xdpyinfo is still missing after package installation'; exit 127; }
+            command -v gtk-launch >/dev/null 2>&1 || { echo 'gtk-launch is still missing after package installation'; exit 127; }
             $waylandCheck
             echo 'Linux graphics dependencies are ready.'
         """.trimIndent()
