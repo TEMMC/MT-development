@@ -208,7 +208,7 @@ internal object LinuxDistroLauncher {
     }
 
     fun launchDesktopEntryWayland(id: String, desktopId: String): Pair<Int, String> {
-        val safe = desktopId.replace(Regex("[^A-Za-z0-9_.-]"), "")
+        val safe = desktopId.substringAfterLast('/').removeSuffix(".desktop").replace(Regex("[^A-Za-z0-9_.-]"), "")
         if (safe.isBlank()) return Pair(2, "Invalid desktop entry identifier")
         val command = """
             set -e
@@ -221,6 +221,36 @@ internal object LinuxDistroLauncher {
             export SDL_VIDEODRIVER=wayland,x11
             export DISPLAY=${'$'}(cat /run/user/0/mt-xwayland-display)
             command -v gtk-launch >/dev/null 2>&1 || { echo 'gtk-launch is not installed'; exit 127; }
+            entry=${'            if command -v dbus-run-session >/dev/null 2>&1; then
+                nohup dbus-run-session -- gtk-launch '$safe' >/tmp/mt-desk-wayland-app.log 2>&1 </dev/null &
+            else
+                nohup gtk-launch '$safe' >/tmp/mt-desk-wayland-app.log 2>&1 </dev/null &
+            fi
+            launch_pid=${'$'}!
+            sleep 1
+            if ! kill -0 "${'$'}launch_pid" 2>/dev/null; then
+                cat /tmp/mt-desk-wayland-app.log 2>/dev/null || true
+                exit 1
+            fi
+            echo "Linux application launch requested through Wayland: $safe"
+        """.trimIndent()
+        return runCommand(id, command, 45)
+    }}(find /usr/share/applications /usr/local/share/applications -type f -name '$safe.desktop' -print -quit 2>/dev/null)
+            [ -n "${'            if command -v dbus-run-session >/dev/null 2>&1; then
+                nohup dbus-run-session -- gtk-launch '$safe' >/tmp/mt-desk-wayland-app.log 2>&1 </dev/null &
+            else
+                nohup gtk-launch '$safe' >/tmp/mt-desk-wayland-app.log 2>&1 </dev/null &
+            fi
+            launch_pid=${'$'}!
+            sleep 1
+            if ! kill -0 "${'$'}launch_pid" 2>/dev/null; then
+                cat /tmp/mt-desk-wayland-app.log 2>/dev/null || true
+                exit 1
+            fi
+            echo "Linux application launch requested through Wayland: $safe"
+        """.trimIndent()
+        return runCommand(id, command, 45)
+    }}entry" ] || { echo "Desktop entry '$safe.desktop' was not found in this distribution"; exit 127; }
             if command -v dbus-run-session >/dev/null 2>&1; then
                 nohup dbus-run-session -- gtk-launch '$safe' >/tmp/mt-desk-wayland-app.log 2>&1 </dev/null &
             else
@@ -237,12 +267,44 @@ internal object LinuxDistroLauncher {
         return runCommand(id, command, 45)
     }
     fun launchDesktopEntry(id: String, desktopId: String): Pair<Int, String> {
-        val safe = desktopId.replace(Regex("[^A-Za-z0-9_.-]"), "")
+        val safe = desktopId.substringAfterLast('/').removeSuffix(".desktop").replace(Regex("[^A-Za-z0-9_.-]"), "")
         if (safe.isBlank()) return Pair(2, "Invalid desktop entry identifier")
         val command = """
             set -e
             ${displayEnvironment()}
             command -v gtk-launch >/dev/null 2>&1 || { echo 'gtk-launch is not installed'; exit 127; }
+            entry=${'            if command -v dbus-run-session >/dev/null 2>&1; then
+                nohup dbus-run-session -- gtk-launch '$safe' >/tmp/mt-desk-app.log 2>&1 </dev/null &
+            else
+                nohup gtk-launch '$safe' >/tmp/mt-desk-app.log 2>&1 </dev/null &
+            fi
+            launch_pid=${'$'}!
+            sleep 1
+            if ! kill -0 "${'$'}launch_pid" 2>/dev/null; then
+                cat /tmp/mt-desk-app.log 2>/dev/null || true
+                exit 1
+            fi
+            echo 'Linux application launch requested: $safe'
+        """.trimIndent()
+        return runCommand(id, command, 45)
+    }
+}(find /usr/share/applications /usr/local/share/applications -type f -name '$safe.desktop' -print -quit 2>/dev/null)
+            [ -n "${'            if command -v dbus-run-session >/dev/null 2>&1; then
+                nohup dbus-run-session -- gtk-launch '$safe' >/tmp/mt-desk-app.log 2>&1 </dev/null &
+            else
+                nohup gtk-launch '$safe' >/tmp/mt-desk-app.log 2>&1 </dev/null &
+            fi
+            launch_pid=${'$'}!
+            sleep 1
+            if ! kill -0 "${'$'}launch_pid" 2>/dev/null; then
+                cat /tmp/mt-desk-app.log 2>/dev/null || true
+                exit 1
+            fi
+            echo 'Linux application launch requested: $safe'
+        """.trimIndent()
+        return runCommand(id, command, 45)
+    }
+}entry" ] || { echo "Desktop entry '$safe.desktop' was not found in this distribution"; exit 127; }
             if command -v dbus-run-session >/dev/null 2>&1; then
                 nohup dbus-run-session -- gtk-launch '$safe' >/tmp/mt-desk-app.log 2>&1 </dev/null &
             else
