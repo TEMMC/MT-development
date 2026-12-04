@@ -45,6 +45,56 @@ internal object LinuxDistroLauncher {
         return runCommand(id, command, 45)
     }
 
+    /** Provision graphics tools in minimal guest root filesystems on first launch. */
+    fun ensureGraphicsPackages(id: String, wayland: Boolean): Pair<Int, String> {
+        val required = if (wayland) "weston Xwayland xdpyinfo" else "xdpyinfo"
+        val packageCommand = when (id) {
+            "debian", "ubuntu", "kali" -> "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y " + (if (wayland) "weston xwayland x11-utils dbus-daemon" else "x11-utils")
+            "alpine" -> "apk update && apk add " + (if (wayland) "weston xwayland xdpyinfo dbus" else "xdpyinfo")
+            "arch" -> "pacman -Sy --noconfirm " + (if (wayland) "weston xorg-xwayland xorg-xdpyinfo dbus" else "xorg-xdpyinfo")
+            "fedora", "rocky" -> "dnf install -y " + (if (wayland) "weston xorg-x11-server-Xwayland xorg-x11-utils dbus-daemon" else "xorg-x11-utils")
+            "void" -> "xbps-install -Sy " + (if (wayland) "weston xwayland xdpyinfo dbus" else "xdpyinfo")
+            "opensuse" -> "zypper --non-interactive refresh && zypper --non-interactive install " + (if (wayland) "weston xwayland xdpyinfo dbus-1" else "xdpyinfo")
+            "gentoo" -> "emerge --sync && emerge --ask=n " + (if (wayland) "gui-wm/weston x11-base/xwayland x11-apps/xdpyinfo sys-apps/dbus" else "x11-apps/xdpyinfo")
+            else -> return Pair(127, "Automatic graphics provisioning is not configured for '$id'. Install: $required")
+        }
+        val check = if (wayland) "command -v weston >/dev/null 2>&1 && (command -v Xwayland >/dev/null 2>&1 || command -v Xwayland.wrap >/dev/null 2>&1) && command -v xdpyinfo >/dev/null 2>&1" else "command -v xdpyinfo >/dev/null 2>&1"
+        val waylandCheck = if (wayland) "\n            command -v weston >/dev/null 2>&1 || { echo 'Weston is still missing after package installation'; exit 127; }
+            command -v Xwayland >/dev/null 2>&1 || command -v Xwayland.wrap >/dev/null 2>&1 || { echo 'Xwayland is still missing after package installation'; exit 127; }" else ""
+        val command = """
+            set -e
+            if $check; then
+                echo 'Linux graphics dependencies are already installed.'
+            else
+                echo 'Installing missing Linux graphics dependencies: \$required'
+                $packageCommand
+            fi
+            command -v xdpyinfo >/dev/null 2>&1 || { echo 'xdpyinfo is still missing after package installation'; exit 127; }
+            $waylandCheck
+            echo 'Linux graphics dependencies are ready.'
+        """.trimIndent()
+        return runCommand(id, command, 1800)
+    }
+
+    /** Proves that the Android Xorg socket accepts a real client, not just that it exists. */
+    fun checkX11Display(id: String): Pair<Int, String> {
+        val command = """
+            set -eu
+            test -S /tmp/.X11-unix/X0 || { echo 'The Android X11 Unix socket is not mounted inside Linux'; exit 125; }
+            command -v xdpyinfo >/dev/null 2>&1 || { echo 'xdpyinfo is missing'; exit 127; }
+            unset WAYLAND_DISPLAY XAUTHORITY
+            export DISPLAY=:0
+            xdpyinfo -display :0 >/tmp/mt-desk-x11-probe.log 2>&1 || {
+                cat /tmp/mt-desk-x11-probe.log 2>/dev/null || true
+                echo 'The Android Xorg server did not accept a Linux X11 client connection.'
+                exit 1
+            }
+            grep -E 'vendor string:|dimensions:' /tmp/mt-desk-x11-probe.log || true
+            echo 'Android-hosted X11 display is accepting Linux clients.'
+        """.trimIndent()
+        return runCommand(id, command, 30)
+    }
+
     fun startWaylandCompositor(id: String): Pair<Int, String> {
         val command = """
             set -eu
