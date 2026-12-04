@@ -27,7 +27,6 @@ class MeshRelayService : Service() {
     private val dataStore by lazy { PreferenceDataStoreFactory.create { applicationContext.preferencesDataStoreFile("mt_internet_bridge_mesh") } }
     private val node by lazy { AndroidVirtualNode(appContext = applicationContext, dataStore = dataStore) }
     @Volatile private var observing = false
-    private val nat = RootNatController()
 
     override fun onCreate() {
         super.onCreate()
@@ -47,19 +46,10 @@ class MeshRelayService : Service() {
                         observing = false
                         return@launch
                     }
-                    var natResult: RootNatController.Result? = null
-                    for (attempt in 0 until 20) {
-                        natResult = nat.enable()
-                        if (natResult?.success == true) break
-                        kotlinx.coroutines.delay(1000)
-                    }
-                    if (natResult?.success != true) {
-                        updateStatus("Wi-Fi mesh is up, but internet forwarding is OFF: ${natResult?.message ?: "Wi-Fi Direct interface not ready"}. Grant root access in Magisk and ensure mobile data or Wi-Fi internet is connected.")
-                    }
+                    updateStatus("Wi-Fi mesh is running. Internet forwarding is not yet available in this non-root build.")
                     node.state.collect { state ->
                         val peers = state.originatorMessages.size
-                        val gateway = if (natResult?.success == true) " • Internet gateway active" else " • No internet gateway"
-                        val status = "Mesh node ${formatAddress(state.address)} • $peers reachable nodes$gateway"
+                        val status = "Mesh node ${formatAddress(state.address)} • $peers reachable nodes • Internet forwarding unavailable"
                         getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                             .putString("connect_uri", state.connectUri).putString("status", status)
                             .putInt("peer_count", peers)
@@ -78,7 +68,6 @@ class MeshRelayService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onDestroy() {
-        try { nat.disable() } catch (e: Exception) { Log.w("MTBridgeSender", "Could not clean NAT rules", e) }
         if (observing) node.close()
         scope.cancel()
         super.onDestroy()
