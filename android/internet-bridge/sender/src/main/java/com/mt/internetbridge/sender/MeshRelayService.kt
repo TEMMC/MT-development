@@ -48,9 +48,9 @@ class MeshRelayService : Service() {
                         return@launch
                     }
                     var natResult: RootNatController.Result? = null
-                    repeat(20) {
+                    for (attempt in 0 until 20) {
                         natResult = nat.enable()
-                        if (natResult?.success == true) return@repeat
+                        if (natResult?.success == true) break
                         kotlinx.coroutines.delay(1000)
                     }
                     if (natResult?.success != true) {
