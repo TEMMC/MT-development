@@ -5,6 +5,9 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.pm.PackageManager
 import android.net.VpnService
+import android.content.Intent
+import android.app.Activity.RESULT_OK
+import android.os.Build
 import android.net.wifi.p2p.WifiP2pDevice
 import android.os.Build
 import android.os.Bundle
@@ -19,6 +22,9 @@ class MainActivity : Activity() {
     private lateinit var peersView: LinearLayout
     private var p2p: WifiDirectClient? = null
     private var peers: List<WifiP2pDevice> = emptyList()
+    private var pendingHost: String? = null
+
+    companion object { private const val VPN_REQUEST = 42 }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -93,8 +99,27 @@ class MainActivity : Activity() {
         status.text = "Connecting to ${device.deviceName} over Wi-Fi Direct…"
         p2p?.connect(device, { host ->
             getSharedPreferences("mt_bridge_mesh_status", MODE_PRIVATE).edit().putString("p2p_host", host).apply()
-            status.text = "Wi-Fi Direct connected to $host. Authenticated SOCKS5 and VPN data forwarding are not active yet."
+            pendingHost = host
+            val consent = VpnService.prepare(this)
+            if (consent != null) startActivityForResult(consent, VPN_REQUEST) else startVpn(host)
         }, { error -> status.text = error })
+    }
+
+
+    @Deprecated("Activity result API retained for minSdk compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == VPN_REQUEST) {
+            val host = pendingHost
+            if (resultCode == RESULT_OK && !host.isNullOrBlank()) startVpn(host)
+            else status.text = "VPN permission was not granted. Traffic is not routed."
+        }
+    }
+
+    private fun startVpn(host: String) {
+        val service = Intent(this, BridgeVpnService::class.java).putExtra(BridgeVpnService.EXTRA_HOST, host)
+        if (Build.VERSION.SDK_INT >= 26) startForegroundService(service) else startService(service)
+        status.text = "Starting authenticated VPN tunnel through $host…"
     }
 
     private fun WifiP2pDevice.statusLabel(): String = when (status) {
