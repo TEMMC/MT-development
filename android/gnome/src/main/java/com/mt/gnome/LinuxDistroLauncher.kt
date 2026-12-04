@@ -59,8 +59,10 @@ internal object LinuxDistroLauncher {
             else -> return Pair(127, "Automatic graphics provisioning is not configured for '$id'. Install: $required")
         }
         val check = if (wayland) "command -v weston >/dev/null 2>&1 && (command -v Xwayland >/dev/null 2>&1 || command -v Xwayland.wrap >/dev/null 2>&1) && command -v xdpyinfo >/dev/null 2>&1" else "command -v xdpyinfo >/dev/null 2>&1"
-        val waylandCheck = if (wayland) "\n            command -v weston >/dev/null 2>&1 || { echo 'Weston is still missing after package installation'; exit 127; }
-            command -v Xwayland >/dev/null 2>&1 || command -v Xwayland.wrap >/dev/null 2>&1 || { echo 'Xwayland is still missing after package installation'; exit 127; }" else ""
+        val waylandCheck = if (wayland) listOf(
+            "command -v weston >/dev/null 2>&1 || { echo 'Weston is still missing after package installation'; exit 127; }",
+            "command -v Xwayland >/dev/null 2>&1 || command -v Xwayland.wrap >/dev/null 2>&1 || { echo 'Xwayland is still missing after package installation'; exit 127; }"
+        ).joinToString("\\n") else ""
         val command = """
             set -e
             if $check; then
