@@ -200,7 +200,7 @@ class LinuxDisplayHostActivity : Activity() {
             val provision = LinuxDistroLauncher.ensureGraphicsPackages(distro, waylandPrimary)
             if (provision.first != 0) {
                 runOnUiThread {
-                    showFailure("Could not prepare the Linux graphics runtime.\\n" +
+                    showFailure("Could not prepare the Linux graphics runtime.\n" +
                         provision.second.ifBlank { "Package installation failed with exit " + provision.first + "." })
                 }
                 return@Thread
@@ -211,7 +211,7 @@ class LinuxDisplayHostActivity : Activity() {
             if (x11Health.first != 0) {
                 runOnUiThread {
                     showFailure("The X11 renderer is not accepting Linux application connections. " +
-                        "Neither Wayland's nested backend nor X11 fallback can render until this is fixed.\\n" +
+                        "Neither Wayland's nested backend nor X11 fallback can render until this is fixed.\n" +
                         x11Health.second)
                 }
                 return@Thread
