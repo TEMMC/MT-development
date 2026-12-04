@@ -21,7 +21,7 @@ class MainActivity : Activity() {
             val prefs = getSharedPreferences(MeshRelayService.PREFS, MODE_PRIVATE)
             val current = prefs.getString("status", "Sender is starting…") ?: "Sender is starting…"
             status.text = current
-            if (current.startsWith("Mesh node")) {
+            if (current.startsWith("Wi-Fi Direct group ready")) {
                 hideLauncherAfterStart()
             } else if (startupChecks++ < 30 && !current.contains("failed", ignoreCase = true) &&
                 !current.contains("could not start", ignoreCase = true)) {
