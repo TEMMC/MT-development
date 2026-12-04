@@ -16,11 +16,11 @@ internal class RootNatController {
         if (enabled) return Result(true, "Internet forwarding is already active")
         val script = """
             set -eu
-            P2P_LINE="$(ip -o -4 addr show | awk '\$2 ~ /^p2p/ && \$3 == "inet" {print \$2, \$4; exit}')"
+            P2P_LINE="$(ip -o -4 addr show | awk '$2 ~ /^p2p/ && $3 == "inet" {print $2, $4; exit}')"
             [ -n "$P2P_LINE" ] || { echo "No active Wi-Fi Direct p2p interface"; exit 21; }
             set -- $P2P_LINE
             DOWN="$1"; CIDR="$2"
-            UP="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if(\$i=="dev"){print \$(i+1); exit}}')"
+            UP="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1); exit}}')"
             [ -n "$UP" ] || { echo "No active internet route"; exit 22; }
             [ "$UP" != "$DOWN" ] || { echo "Upstream and Wi-Fi Direct interfaces are identical"; exit 23; }
             echo 1 > /proc/sys/net/ipv4/ip_forward
