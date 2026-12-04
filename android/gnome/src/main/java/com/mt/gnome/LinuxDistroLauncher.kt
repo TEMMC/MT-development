@@ -1286,10 +1286,6 @@ internal object LinuxDistroLauncher {
     private fun quote(value: String): String =
         "'" + value.replace("'", "'\\''") + "'"
 }
-}display)"
-        """.trimIndent()
-        return runCommand(id, command, 15)
-    }
 
     fun launchDesktopEntryWayland(id: String, desktopId: String): Pair<Int, String> {
         val safe = desktopId.replace(Regex("[^A-Za-z0-9_.-]"), "")
