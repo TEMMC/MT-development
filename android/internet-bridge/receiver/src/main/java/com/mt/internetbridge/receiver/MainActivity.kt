@@ -4,31 +4,60 @@ import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.LinkProperties
+import android.net.Network
+import android.net.TrafficStats
 import android.net.VpnService
 import android.content.Intent
 import android.app.Activity.RESULT_OK
 import android.net.wifi.p2p.WifiP2pDevice
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.Process
 import android.text.InputType
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
+import java.net.InetAddress
+import java.util.Locale
 
 class MainActivity : Activity() {
     private lateinit var status: TextView
+    private lateinit var speedMeter: TextView
     private lateinit var peersView: LinearLayout
     private var p2p: WifiDirectClient? = null
     private var peers: List<WifiP2pDevice> = emptyList()
     private var pendingHost: String? = null
+    private val meterHandler = Handler(Looper.getMainLooper())
+    private var lastRxBytes = TrafficStats.UNSUPPORTED.toLong()
+    private var totalReceived = 0L
+    private var lastMeterTime = 0L
+    private var meterInterface: String? = null
+    private var meterHost: String? = null
 
     companion object { private const val VPN_REQUEST = 42 }
+
+    private val meterTask = object : Runnable {
+        override fun run() {
+            updateSpeedMeter()
+            meterHandler.postDelayed(this, 1000L)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         p2p = WifiDirectClient(this)
         status = TextView(this).apply { textSize = 16f; text = "Discover nearby MT Internet Bridge Senders using Wi-Fi Direct." }
+        speedMeter = TextView(this).apply {
+            textSize = 18f
+            setPadding(16, 18, 16, 18)
+            text = "Incoming: waiting for Receiver connection…"
+            setBackgroundColor(0xFFE8F5E9.toInt())
+        }
         peersView = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val scan = Button(this).apply { text = "Discover nearby Senders" }
         val layout = LinearLayout(this).apply {
@@ -36,6 +65,7 @@ class MainActivity : Activity() {
             setPadding(28, 36, 28, 28)
             addView(TextView(this@MainActivity).apply { text = "MT Internet Bridge Receiver"; textSize = 23f })
             addView(status)
+            addView(speedMeter)
             addView(scan)
             addView(peersView)
             addView(TextView(this@MainActivity).apply {
@@ -45,6 +75,105 @@ class MainActivity : Activity() {
         setContentView(layout)
         scan.setOnClickListener { withPermissions { discover() } }
         withPermissions { discover() }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        meterHost = getSharedPreferences("mt_bridge_mesh_status", MODE_PRIVATE).getString("p2p_host", null)
+        resetMeterBaseline()
+        meterHandler.removeCallbacks(meterTask)
+        meterHandler.post(meterTask)
+    }
+
+    override fun onPause() {
+        meterHandler.removeCallbacks(meterTask)
+        super.onPause()
+    }
+
+    private fun resetMeterBaseline() {
+        meterInterface = meterHost?.let(::findPeerInterface)
+        lastRxBytes = readIncomingBytes()
+        lastMeterTime = System.currentTimeMillis()
+        totalReceived = 0L
+        speedMeter.text = if (meterHost.isNullOrBlank()) {
+            "Incoming: waiting for Receiver connection…"
+        } else {
+            "Incoming: connected • measuring Wi-Fi Direct traffic…"
+        }
+    }
+
+    private fun updateSpeedMeter() {
+        val host = getSharedPreferences("mt_bridge_mesh_status", MODE_PRIVATE).getString("p2p_host", null)
+        if (host != meterHost) {
+            meterHost = host
+            meterInterface = host?.let(::findPeerInterface)
+            resetMeterBaseline()
+            return
+        }
+        if (host.isNullOrBlank()) {
+            speedMeter.text = "Incoming: waiting for Receiver connection…"
+            return
+        }
+        if (meterInterface == null) meterInterface = findPeerInterface(host)
+        val now = System.currentTimeMillis()
+        val current = readIncomingBytes()
+        val previous = lastRxBytes
+        val elapsed = (now - lastMeterTime).coerceAtLeast(1L) / 1000.0
+        val received = if (previous >= 0L && current >= previous) current - previous else 0L
+        totalReceived += received
+        val bytesPerSecond = received / elapsed
+        speedMeter.text = "Incoming: ${formatRate(bytesPerSecond)}\nReceived this session: ${formatBytes(totalReceived)}"
+        lastRxBytes = current
+        lastMeterTime = now
+    }
+
+    private fun readIncomingBytes(): Long {
+        val iface = meterInterface
+        if (!iface.isNullOrBlank()) {
+            val bytes = TrafficStats.getRxBytes(iface)
+            if (bytes != TrafficStats.UNSUPPORTED) return bytes
+        }
+        val uidBytes = TrafficStats.getUidRxBytes(Process.myUid())
+        return if (uidBytes == TrafficStats.UNSUPPORTED) -1L else uidBytes
+    }
+
+    private fun findPeerInterface(host: String): String? {
+        return try {
+            val target = InetAddress.getByName(host).address
+            val cm = getSystemService(ConnectivityManager::class.java)
+            cm.allNetworks.firstNotNullOfOrNull { network ->
+                val links: LinkProperties = cm.getLinkProperties(network) ?: return@firstNotNullOfOrNull null
+                val matches = links.linkAddresses.any { link ->
+                    val local = link.address.address
+                    if (local.size != target.size) return@any false
+                    val prefix = link.prefixLength
+                    val whole = prefix / 8
+                    val bits = prefix % 8
+                    for (i in 0 until whole) if (local[i] != target[i]) return@any false
+                    if (bits > 0) {
+                        val mask = (0xff shl (8 - bits)) and 0xff
+                        if ((local[whole].toInt() and mask) != (target[whole].toInt() and mask)) return@any false
+                    }
+                    true
+                }
+                if (matches) links.interfaceName else null
+            }
+        } catch (_: Throwable) { null }
+    }
+
+    private fun formatRate(bytesPerSecond: Double): String {
+        return when {
+            bytesPerSecond >= 1_000_000.0 -> String.format(Locale.getDefault(), "%.2f MB/s", bytesPerSecond / 1_000_000.0)
+            bytesPerSecond >= 1_000.0 -> String.format(Locale.getDefault(), "%.1f KB/s", bytesPerSecond / 1_000.0)
+            else -> String.format(Locale.getDefault(), "%.0f B/s", bytesPerSecond)
+        }
+    }
+
+    private fun formatBytes(bytes: Long): String = when {
+        bytes >= 1_000_000_000L -> String.format(Locale.getDefault(), "%.2f GB", bytes / 1_000_000_000.0)
+        bytes >= 1_000_000L -> String.format(Locale.getDefault(), "%.2f MB", bytes / 1_000_000.0)
+        bytes >= 1_000L -> String.format(Locale.getDefault(), "%.1f KB", bytes / 1_000.0)
+        else -> "$bytes B"
     }
 
     private fun withPermissions(action: () -> Unit) {
@@ -98,12 +227,14 @@ class MainActivity : Activity() {
         status.text = "Connecting to ${device.deviceName} over Wi-Fi Direct…"
         p2p?.connect(device, { host ->
             getSharedPreferences("mt_bridge_mesh_status", MODE_PRIVATE).edit().putString("p2p_host", host).apply()
+            meterHost = host
+            meterInterface = findPeerInterface(host)
+            resetMeterBaseline()
             pendingHost = host
             val consent = VpnService.prepare(this)
             if (consent != null) startActivityForResult(consent, VPN_REQUEST) else startVpn(host)
         }, { error -> status.text = error })
     }
-
 
     @Deprecated("Activity result API retained for minSdk compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
