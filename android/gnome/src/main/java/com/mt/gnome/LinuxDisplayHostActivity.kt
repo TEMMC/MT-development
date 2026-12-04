@@ -3,6 +3,7 @@ package com.mt.gnome
 import android.app.Activity
 import android.graphics.Color
 import android.os.Bundle
+import android.os.SystemClock
 import android.os.ParcelFileDescriptor
 import android.util.Log
 import android.view.Gravity
@@ -87,9 +88,35 @@ class LinuxDisplayHostActivity : Activity() {
                 val fd = connection.detachFd()
                 display.connect(fd)
                 logcat?.let { display.startLogcat(it.detachFd()) }
-                status.text = "MT-Desk X11 display ready · launching Linux application…"
-                display.postDelayed({ status.visibility = TextView.GONE }, 3500)
-                launchLinuxTerminal()
+                display.setZOrderOnTop(false)
+                display.setZOrderMediaOverlay(false)
+                display.requestFocus()
+                display.triggerCallback()
+                status.text = "Waiting for the X11 renderer…"
+                // The X server socket can exist before LorieView has consumed
+                // its renderer FD. Do not launch Linux clients until the native
+                // renderer reports connected, otherwise the host can remain
+                // on an empty black root surface.
+                Thread({
+                    val deadline = SystemClock.elapsedRealtime() + 8_000L
+                    while (!isFinishing && !display.connected() &&
+                        SystemClock.elapsedRealtime() < deadline) {
+                        try { Thread.sleep(50) } catch (_: InterruptedException) { return@Thread }
+                    }
+                    runOnUiThread {
+                        if (isFinishing) return@runOnUiThread
+                        if (!display.connected()) {
+                            showFailure("The X11 socket started, but the LorieView renderer never became ready. Check the X11 service log above.")
+                            return@runOnUiThread
+                        }
+                        status.text = "X11 renderer connected · starting Linux application…"
+                        display.triggerCallback()
+                        listOf(100L, 250L, 600L, 1200L).forEach { delay ->
+                            display.postDelayed({ if (!isFinishing) display.triggerCallback() }, delay)
+                        }
+                        launchLinuxTerminal()
+                    }
+                }, "MTDesk-X11-Ready").apply { isDaemon = true; start() }
             } catch (error: Throwable) {
                 showFailure("Could not attach the X11 renderer: ${error.message}")
             }
