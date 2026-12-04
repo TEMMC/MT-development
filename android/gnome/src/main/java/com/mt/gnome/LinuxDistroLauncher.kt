@@ -53,7 +53,7 @@ internal object LinuxDistroLauncher {
     fun startWaylandCompositor(id: String): Pair<Int, String> {
         val command = """
             set -eu
-            $(command -v weston >/dev/null 2>&1) || { echo 'Weston is not installed in this distribution'; exit 127; }
+            command -v weston >/dev/null 2>&1 || { echo 'Weston is not installed in this distribution'; exit 127; }
             command -v Xwayland >/dev/null 2>&1 || { echo 'Xwayland is not installed in this distribution'; exit 127; }
             mkdir -p /run/user/0
             chmod 700 /run/user/0
@@ -104,6 +104,45 @@ internal object LinuxDistroLauncher {
             cat /tmp/mt-weston.log 2>/dev/null | tail -n 12 || true
         """.trimIndent()
         return runCommand(id, command, 30)
+    }
+
+    fun stopWaylandCompositor(id: String): Pair<Int, String> {
+        val command = """
+            if [ -f /run/user/0/mt-weston.pid ]; then
+                pid=$(cat /run/user/0/mt-weston.pid 2>/dev/null || true)
+                [ -z "$pid" ] || kill "$pid" 2>/dev/null || true
+            fi
+            rm -f /run/user/0/mt-weston.pid /run/user/0/wayland-0 /run/user/0/wayland-0.lock /run/user/0/mt-xwayland-display
+            echo 'Wayland compositor stopped'
+        """.trimIndent()
+        return runCommand(id, command, 15)
+    }
+
+    fun launchGnomeTerminalWayland(id: String): Pair<Int, String> {
+        val command = """
+            set -e
+            test -S /run/user/0/wayland-0 || { echo 'Wayland compositor socket is unavailable'; exit 125; }
+            export HOME=/root USER=root LOGNAME=root
+            export XDG_RUNTIME_DIR=/run/user/0 WAYLAND_DISPLAY=wayland-0 XDG_SESSION_TYPE=wayland
+            export GDK_BACKEND=wayland,x11 QT_QPA_PLATFORM=wayland SDL_VIDEODRIVER=wayland
+            if [ -s /run/user/0/mt-xwayland-display ]; then
+                export DISPLAY=$(cat /run/user/0/mt-xwayland-display)
+            fi
+            command -v gnome-terminal >/dev/null 2>&1 || { echo 'gnome-terminal executable not found'; exit 127; }
+            if command -v dbus-run-session >/dev/null 2>&1; then
+                nohup dbus-run-session -- gnome-terminal >/tmp/mt-desk-terminal.log 2>&1 </dev/null &
+            else
+                nohup gnome-terminal >/tmp/mt-desk-terminal.log 2>&1 </dev/null &
+            fi
+            launch_pid=$!
+            sleep 1
+            if ! kill -0 "$launch_pid" 2>/dev/null; then
+                cat /tmp/mt-desk-terminal.log 2>/dev/null || true
+                exit 1
+            fi
+            echo 'GNOME Terminal launched through Wayland'
+        """.trimIndent()
+        return runCommand(id, command, 45)
     }
 
     fun checkWaylandCompositor(id: String): Pair<Int, String> {
