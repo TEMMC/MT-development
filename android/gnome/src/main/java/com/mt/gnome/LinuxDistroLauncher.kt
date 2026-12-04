@@ -58,25 +58,25 @@ internal object LinuxDistroLauncher {
             mkdir -p /run/user/0
             chmod 700 /run/user/0
             if [ -f /run/user/0/mt-weston.pid ]; then
-                old_pid=\${'$'}(cat /run/user/0/mt-weston.pid 2>/dev/null || true)
-                [ -z "\${'$'}old_pid" ] || kill "\${'$'}old_pid" 2>/dev/null || true
+                old_pid=${'$'}(cat /run/user/0/mt-weston.pid 2>/dev/null || true)
+                [ -z "${'$'}old_pid" ] || kill "${'$'}old_pid" 2>/dev/null || true
             fi
             rm -f /run/user/0/wayland-0 /run/user/0/wayland-0.lock /run/user/0/mt-xwayland-display
             rm -f /tmp/mt-weston.log /tmp/mt-weston.stdout
             export DISPLAY=:0 XDG_RUNTIME_DIR=/run/user/0
             nohup weston --backend=x11-backend.so --socket=wayland-0 --xwayland --idle-time=0 \
                 --log=/tmp/mt-weston.log >/tmp/mt-weston.stdout 2>&1 </dev/null &
-            weston_pid=\${'$'}!
-            echo "\${'$'}weston_pid" > /run/user/0/mt-weston.pid
+            weston_pid=${'$'}!
+            echo "${'$'}weston_pid" > /run/user/0/mt-weston.pid
             i=0
-            while [ "\${'$'}i" -lt 60 ]; do
-                if ! kill -0 "\${'$'}weston_pid" 2>/dev/null; then
+            while [ "${'$'}i" -lt 60 ]; do
+                if ! kill -0 "${'$'}weston_pid" 2>/dev/null; then
                     cat /tmp/mt-weston.log /tmp/mt-weston.stdout 2>/dev/null || true
                     exit 1
                 fi
                 [ -S /run/user/0/wayland-0 ] && break
                 sleep 0.25
-                i=\${'$'}((i + 1))
+                i=${'$'}((i + 1))
             done
             if [ ! -S /run/user/0/wayland-0 ]; then
                 cat /tmp/mt-weston.log /tmp/mt-weston.stdout 2>/dev/null || true
@@ -84,22 +84,22 @@ internal object LinuxDistroLauncher {
                 exit 1
             fi
             i=0
-            while [ "\${'$'}i" -lt 40 ]; do
-                xdisplay=\${'$'}(sed -n 's/.*xserver listening on display \(:[0-9][0-9]*\).*/\1/p' /tmp/mt-weston.log 2>/dev/null | tail -n 1)
-                if [ -n "\${'$'}xdisplay" ]; then
-                    echo "\${'$'}xdisplay" > /run/user/0/mt-xwayland-display
+            while [ "${'$'}i" -lt 40 ]; do
+                xdisplay=${'$'}(sed -n 's/.*xserver listening on display \(:[0-9][0-9]*\).*/\1/p' /tmp/mt-weston.log 2>/dev/null | tail -n 1)
+                if [ -n "${'$'}xdisplay" ]; then
+                    echo "${'$'}xdisplay" > /run/user/0/mt-xwayland-display
                     break
                 fi
                 sleep 0.25
-                i=\${'$'}((i + 1))
+                i=${'$'}((i + 1))
             done
             if [ ! -s /run/user/0/mt-xwayland-display ]; then
                 cat /tmp/mt-weston.log /tmp/mt-weston.stdout 2>/dev/null || true
                 echo 'Weston started but Xwayland did not become ready'
                 exit 1
             fi
-            echo "Wayland compositor ready at wayland-0 (Weston PID \${'$'}weston_pid)"
-            echo "Xwayland bridge ready on \${'$'}(cat /run/user/0/mt-xwayland-display)"
+            echo "Wayland compositor ready at wayland-0 (Weston PID ${'$'}weston_pid)"
+            echo "Xwayland bridge ready on ${'$'}(cat /run/user/0/mt-xwayland-display)"
             tail -n 12 /tmp/mt-weston.log 2>/dev/null || true
         """.trimIndent()
         return runCommand(id, command, 30)
@@ -108,8 +108,8 @@ internal object LinuxDistroLauncher {
     fun stopWaylandCompositor(id: String): Pair<Int, String> {
         val command = """
             if [ -f /run/user/0/mt-weston.pid ]; then
-                pid=\${'$'}(cat /run/user/0/mt-weston.pid 2>/dev/null || true)
-                [ -z "\${'$'}pid" ] || kill "\${'$'}pid" 2>/dev/null || true
+                pid=${'$'}(cat /run/user/0/mt-weston.pid 2>/dev/null || true)
+                [ -z "${'$'}pid" ] || kill "${'$'}pid" 2>/dev/null || true
             fi
             rm -f /run/user/0/mt-weston.pid /run/user/0/wayland-0 /run/user/0/wayland-0.lock /run/user/0/mt-xwayland-display
             echo 'Wayland compositor stopped'
@@ -125,16 +125,16 @@ internal object LinuxDistroLauncher {
             export HOME=/root USER=root LOGNAME=root
             export XDG_RUNTIME_DIR=/run/user/0 WAYLAND_DISPLAY=wayland-0 XDG_SESSION_TYPE=wayland
             export GDK_BACKEND=wayland,x11 QT_QPA_PLATFORM='wayland;xcb' SDL_VIDEODRIVER=wayland,x11
-            export DISPLAY=\${'$'}(cat /run/user/0/mt-xwayland-display)
+            export DISPLAY=${'$'}(cat /run/user/0/mt-xwayland-display)
             command -v gnome-terminal >/dev/null 2>&1 || { echo 'gnome-terminal executable not found'; exit 127; }
             if command -v dbus-run-session >/dev/null 2>&1; then
                 nohup dbus-run-session -- gnome-terminal >/tmp/mt-desk-terminal.log 2>&1 </dev/null &
             else
                 nohup gnome-terminal >/tmp/mt-desk-terminal.log 2>&1 </dev/null &
             fi
-            launch_pid=\${'$'}!
+            launch_pid=${'$'}!
             sleep 1
-            if ! kill -0 "\${'$'}launch_pid" 2>/dev/null; then
+            if ! kill -0 "${'$'}launch_pid" 2>/dev/null; then
                 cat /tmp/mt-desk-terminal.log 2>/dev/null || true
                 exit 1
             fi
@@ -149,9 +149,9 @@ internal object LinuxDistroLauncher {
             test -S /run/user/0/wayland-0 || { echo 'Wayland socket is missing'; exit 1; }
             test -f /run/user/0/mt-weston.pid || { echo 'Weston PID file is missing'; exit 1; }
             test -s /run/user/0/mt-xwayland-display || { echo 'Xwayland display is missing'; exit 1; }
-            pid=\${'$'}(cat /run/user/0/mt-weston.pid)
-            kill -0 "\${'$'}pid" 2>/dev/null || { echo 'Weston process is not alive'; exit 1; }
-            echo "Wayland and Xwayland are healthy (Weston PID \${'$'}pid)"
+            pid=${'$'}(cat /run/user/0/mt-weston.pid)
+            kill -0 "${'$'}pid" 2>/dev/null || { echo 'Weston process is not alive'; exit 1; }
+            echo "Wayland and Xwayland are healthy (Weston PID ${'$'}pid)"
         """.trimIndent()
         return runCommand(id, command, 15)
     }
@@ -168,16 +168,16 @@ internal object LinuxDistroLauncher {
             export GDK_BACKEND=wayland,x11
             export QT_QPA_PLATFORM='wayland;xcb'
             export SDL_VIDEODRIVER=wayland,x11
-            export DISPLAY=\${'$'}(cat /run/user/0/mt-xwayland-display)
+            export DISPLAY=${'$'}(cat /run/user/0/mt-xwayland-display)
             command -v gtk-launch >/dev/null 2>&1 || { echo 'gtk-launch is not installed'; exit 127; }
             if command -v dbus-run-session >/dev/null 2>&1; then
                 nohup dbus-run-session -- gtk-launch '$safe' >/tmp/mt-desk-wayland-app.log 2>&1 </dev/null &
             else
                 nohup gtk-launch '$safe' >/tmp/mt-desk-wayland-app.log 2>&1 </dev/null &
             fi
-            launch_pid=\${'$'}!
+            launch_pid=${'$'}!
             sleep 1
-            if ! kill -0 "\${'$'}launch_pid" 2>/dev/null; then
+            if ! kill -0 "${'$'}launch_pid" 2>/dev/null; then
                 cat /tmp/mt-desk-wayland-app.log 2>/dev/null || true
                 exit 1
             fi
