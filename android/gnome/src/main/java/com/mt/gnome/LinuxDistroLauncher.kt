@@ -68,7 +68,7 @@ internal object LinuxDistroLauncher {
             if $check; then
                 echo 'Linux graphics dependencies are already installed.'
             else
-                echo 'Installing missing Linux graphics dependencies: ${'
+                echo 'Installing missing Linux graphics dependencies'
                 $packageCommand
             fi
             command -v xdpyinfo >/dev/null 2>&1 || { echo 'xdpyinfo is still missing after package installation'; exit 127; }
