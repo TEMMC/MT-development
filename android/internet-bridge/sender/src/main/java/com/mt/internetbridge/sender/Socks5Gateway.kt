@@ -41,7 +41,7 @@ internal class Socks5Gateway(context: Context) : Closeable {
                 upstream = network
                 val server = ServerSocket()
                 server.reuseAddress = true
-                server.bind(InetSocketAddress(0, PORT))
+                server.bind(InetSocketAddress(PORT))
                 listener = server
                 onStatus("Authenticated SOCKS5 gateway listening on port $PORT")
                 while (running.get()) {
