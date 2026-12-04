@@ -165,7 +165,8 @@ internal class Socks5Gateway(context: Context) : Closeable {
     }
 
     private data class UdpTarget(val host: String, val port: Int, val payload: ByteArray)
-    private fun parseUdp(data: ByteArray, length: Int): UdpTarget? {\n        return try {
+    private fun parseUdp(data: ByteArray, length: Int): UdpTarget? {
+        return try {
         if (length < 10 || data[0].toInt() != 0 || data[1].toInt() != 0 || data[2].toInt() != 0) return null
         var p = 4
         val host = when (data[3].toInt() and 0xff) {
@@ -178,6 +179,7 @@ internal class Socks5Gateway(context: Context) : Closeable {
         p += 2
         UdpTarget(host, port, data.copyOfRange(p, length))
     } catch (_: Throwable) { null }
+    }
 
     private fun wrapUdp(address: InetAddress, port: Int, payload: ByteArray): ByteArray {
         val raw = address.address
