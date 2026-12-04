@@ -7,7 +7,6 @@ import android.content.pm.PackageManager
 import android.net.VpnService
 import android.content.Intent
 import android.app.Activity.RESULT_OK
-import android.os.Build
 import android.net.wifi.p2p.WifiP2pDevice
 import android.os.Build
 import android.os.Bundle
