@@ -47,7 +47,7 @@ internal object LinuxDistroLauncher {
 
     /** Provision graphics tools in minimal guest root filesystems on first launch. */
     fun ensureGraphicsPackages(id: String, wayland: Boolean): Pair<Int, String> {
-        val required = if (wayland) "weston Xwayland xdpyinfo gtk-launch" else "xdpyinfo"
+        val required = if (wayland) "weston Xwayland xdpyinfo gtk-launch" else "xdpyinfo gtk-launch"
         val packageCommand = when (id) {
             "debian", "ubuntu", "kali" -> "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y " + (if (wayland) "weston xwayland x11-utils dbus-daemon libgtk-3-bin" else "x11-utils libgtk-3-bin")
             "alpine" -> "apk update && apk add " + (if (wayland) "weston xwayland xdpyinfo dbus gtk+3" else "xdpyinfo gtk+3")
