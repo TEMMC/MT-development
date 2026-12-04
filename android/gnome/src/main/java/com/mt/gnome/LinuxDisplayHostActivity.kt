@@ -196,6 +196,27 @@ class LinuxDisplayHostActivity : Activity() {
                 runOnUiThread { showFailure("The X11 transport socket was not created: ${socket.absolutePath}") }
                 return@Thread
             }
+            statusOnMain("Checking and preparing Linux graphics dependencies…")
+            val provision = LinuxDistroLauncher.ensureGraphicsPackages(distro, waylandPrimary)
+            if (provision.first != 0) {
+                runOnUiThread {
+                    showFailure("Could not prepare the Linux graphics runtime.\\n" +
+                        provision.second.ifBlank { "Package installation failed with exit " + provision.first + "." })
+                }
+                return@Thread
+            }
+
+            statusOnMain("Checking the Android-hosted X11 display connection…")
+            val x11Health = LinuxDistroLauncher.checkX11Display(distro)
+            if (x11Health.first != 0) {
+                runOnUiThread {
+                    showFailure("The X11 renderer is not accepting Linux application connections. " +
+                        "Neither Wayland's nested backend nor X11 fallback can render until this is fixed.\\n" +
+                        x11Health.second)
+                }
+                return@Thread
+            }
+
             val targetId = desktopId
             val result: Pair<Int, String>
             if (waylandPrimary) {
