@@ -1,7 +1,7 @@
 name: MT Internet Bridge Sender and Receiver
 on:
   push:
-    branches: [ main ]
+    branches: [ main, feature/nonroot-wifi-direct-tun2socks ]
     paths:
       - "android/internet-bridge/**"
       - "android/settings.gradle.kts"
