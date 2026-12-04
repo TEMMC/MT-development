@@ -89,7 +89,7 @@ internal class Socks5Gateway(context: Context) : Closeable {
             val username = ByteArray(userLen); input.readFully(username)
             val passLen = input.readUnsignedByte()
             val password = ByteArray(passLen); input.readFully(password)
-            val valid = constantTimeEquals(username, USERNAME) && constantTimeEquals(password, BridgeSecurity.PAIRING_PASSWORD.concatToString().toByteArray())
+            val valid = constantTimeEquals(username, USERNAME.toByteArray(Charsets.UTF_8)) && constantTimeEquals(password, BridgeSecurity.PAIRING_PASSWORD.concatToString().toByteArray())
             output.write(byteArrayOf(1, if (valid) 0 else 1)); output.flush()
             if (!valid) return
 
@@ -165,7 +165,7 @@ internal class Socks5Gateway(context: Context) : Closeable {
     }
 
     private data class UdpTarget(val host: String, val port: Int, val payload: ByteArray)
-    private fun parseUdp(data: ByteArray, length: Int): UdpTarget? = try {
+    private fun parseUdp(data: ByteArray, length: Int): UdpTarget? {\n        return try {
         if (length < 10 || data[0].toInt() != 0 || data[1].toInt() != 0 || data[2].toInt() != 0) return null
         var p = 4
         val host = when (data[3].toInt() and 0xff) {
