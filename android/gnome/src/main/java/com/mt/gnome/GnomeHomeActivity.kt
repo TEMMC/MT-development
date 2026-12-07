@@ -463,7 +463,7 @@ class GnomeHomeActivity : Activity() {
                     "No launchable .desktop entries were found in installed distro application directories. " +
                         "Install applications that provide desktop files, then refresh."
                 } else {
-                    "Found \${parsed.size} Linux applications across \${parsed.map { it.distro }.distinct().size} installed distributions."
+                    "Found ${parsed.size} Linux applications across ${parsed.map { it.distro }.distinct().size} installed distributions."
                 }
                 if (!isFinishing && !isDestroyed) {
                     buildDesktop()
