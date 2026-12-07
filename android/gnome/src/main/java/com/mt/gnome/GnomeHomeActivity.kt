@@ -575,7 +575,7 @@ class GnomeHomeActivity : Activity() {
         }
         if (prefs.getBoolean("show_linux_apps", true)) linuxApps.forEach { app ->
             val key = "linux:${app.distro}:${app.desktopId}"
-            result.add(AppMenuEntry(app.name, linuxAppCategory(app), "Linux · ${app.distro}", key, linuxApp = app))
+            result.add(AppMenuEntry(app.name, linuxAppCategory(app), "Linux", key, linuxApp = app))
         }
         return result.sortedWith(compareBy<AppMenuEntry> { it.category }.thenBy { it.name.lowercase(Locale.ROOT) })
     }
@@ -691,7 +691,7 @@ class GnomeHomeActivity : Activity() {
                 }
                 val textColumn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(9), 0, dp(4), 0) }
                 textColumn.addView(label(entry.name, 12, Color.WHITE, true))
-                textColumn.addView(label("${entry.category}  ·  ${entry.source}", 9, muted))
+                textColumn.addView(label(entry.linuxApp?.let { "${entry.category}  ·  Linux · ${it.distro}" } ?: "${entry.category}  ·  ${entry.source}", 9, muted))
                 row.addView(textColumn, LinearLayout.LayoutParams(0, -2, 1f))
                 row.setOnClickListener {
                     dialog.dismiss()
