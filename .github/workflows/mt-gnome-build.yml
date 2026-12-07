@@ -132,6 +132,12 @@ jobs:
           grep -q 'implementation(project(":wayland-runtime"))' android/gnome/build.gradle.kts
           grep -q 'CmdEntryPoint' android/gnome/src/main/java/com/termux/x11/CmdEntryPoint.java
           echo "MT-Desk uses its matching bundled Termux:X11 ABI and the independent MagicDesk Wayland runtime."
+          grep -q 'KEY_BACKEND_EXPLICIT, false' android/gnome/src/main/java/com/mt/gnome/LinuxDisplayHostActivity.kt
+          grep -q 'startX11WindowManager' android/gnome/src/main/java/com/mt/gnome/LinuxDisplayHostActivity.kt
+          grep -q 'fun startX11WindowManager' android/gnome/src/main/java/com/mt/gnome/LinuxDistroLauncher.kt
+          grep -q "xsetroot -solid '#172033'" android/gnome/src/main/java/com/mt/gnome/LinuxDistroLauncher.kt
+          grep -q 'nohup xterm' android/gnome/src/main/java/com/mt/gnome/LinuxDistroLauncher.kt
+          echo "Direct Termux:X11 default, Openbox window manager, root-window drawing probe, and xterm fallback guards passed."
       - name: Guard isolated Linux application launch namespace
         run: |
           set -euo pipefail
