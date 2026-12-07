@@ -65,8 +65,11 @@ class LinuxDisplayHostActivity : Activity() {
         distro = intent.getStringExtra(EXTRA_DISTRO) ?: "debian"
         desktopId = intent.getStringExtra(EXTRA_DESKTOP_ID)?.takeIf { it.isNotBlank() }
         appLabel = intent.getStringExtra(EXTRA_APP_LABEL)?.takeIf { it.isNotBlank() }
-        waylandPrimary = getSharedPreferences(PREFS, MODE_PRIVATE)
-            .getString(KEY_BACKEND, BACKEND_WAYLAND) != BACKEND_X11
+        val backendPrefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        // Use the established Termux:X11 Android surface by default. Older builds
+        // implicitly selected Weston; do not carry that broken implicit default forward.
+        waylandPrimary = backendPrefs.getBoolean(KEY_BACKEND_EXPLICIT, false) &&
+            backendPrefs.getString(KEY_BACKEND, BACKEND_X11) == BACKEND_WAYLAND
 
         MainActivity.getInstance().initLorieView(this)
         display = MainActivity.getInstance().getLorieView()
@@ -129,7 +132,9 @@ class LinuxDisplayHostActivity : Activity() {
     private fun toggleBackend() {
         waylandPrimary = !waylandPrimary
         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-            .putString(KEY_BACKEND, if (waylandPrimary) BACKEND_WAYLAND else BACKEND_X11).apply()
+            .putString(KEY_BACKEND, if (waylandPrimary) BACKEND_WAYLAND else BACKEND_X11)
+            .putBoolean(KEY_BACKEND_EXPLICIT, true)
+            .apply()
         updateBackendToggle()
         main.removeCallbacks(healthCheck)
         recoveryAttempts = 0
@@ -239,6 +244,14 @@ class LinuxDisplayHostActivity : Activity() {
                     main.postDelayed(healthCheck, 7000L)
                 }
             } else {
+                statusOnMain("Starting lightweight Openbox window manager on the Android X11 display…")
+                val windowManager = LinuxDistroLauncher.startX11WindowManager(distro)
+                if (windowManager.first != 0) {
+                    runOnUiThread {
+                        showFailure("X11 connected, but the Linux window manager failed to start.\\n${windowManager.second}")
+                    }
+                    return@Thread
+                }
                 result = if (targetId.isNullOrBlank()) {
                     LinuxDistroLauncher.launchGnomeTerminal(distro)
                 } else {
@@ -334,6 +347,7 @@ class LinuxDisplayHostActivity : Activity() {
         const val EXTRA_APP_LABEL = "com.mt.gnome.extra.APP_LABEL"
         private const val PREFS = "mt_gnome"
         private const val KEY_BACKEND = "linux_display_backend"
+        private const val KEY_BACKEND_EXPLICIT = "linux_display_backend_explicit"
         private const val BACKEND_WAYLAND = "wayland"
         private const val BACKEND_X11 = "x11"
         private const val MAX_RECOVERY_ATTEMPTS = 2
