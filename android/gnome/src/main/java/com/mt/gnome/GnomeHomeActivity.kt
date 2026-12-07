@@ -61,6 +61,8 @@ class GnomeHomeActivity : Activity() {
     private data class LinuxDesktopApp(val distro: String, val name: String, val desktopId: String, val exec: String, val categories: String = "", val iconBitmap: android.graphics.Bitmap? = null)
     private var linuxApps: List<LinuxDesktopApp> = emptyList()
     private var linuxScanRunning = false
+    private var pendingApplicationDrawer = false
+    private var linuxScanSummary = ""
     private var lockScreenLaunching = false
     private val screenLockHandler = Handler(Looper.getMainLooper())
     private val screenOffLock = Runnable {
@@ -414,27 +416,38 @@ class GnomeHomeActivity : Activity() {
     private fun refreshLinuxApps() {
         if (linuxScanRunning) return
         linuxScanRunning = true
+        linuxScanSummary = "Scanning installed Linux distributions…"
         Thread {
+            // Scan every installed distro rootfs, not just the currently selected distro.
+            // Desktop files are the standard XDG application-menu source used by XFCE,
+            // GNOME, KDE and other Linux desktops.
             val roots = distroIds.joinToString(" ") { "/data/local/mt-os/distros/$it" }
-            val script = "for R in $roots; do [ -x \"\$R/bin/sh\" ] || continue; D=\$(basename \"\$R\"); " +
-                "for P in \"\$R/usr/share/applications\" \"\$R/usr/local/share/applications\" \"\$R/root/.local/share/applications\"; do " +
-                "[ -d \"\$P\" ] || continue; find \"\$P\" -type f -name '*.desktop' 2>/dev/null; done | sort -u | " +
+            val script = "set +e; for R in $roots; do " +
+                "[ -x \"\$R/bin/sh\" ] || continue; D=\$(basename \"\$R\"); " +
+                "FOUND=0; for P in \"\$R/usr/share/applications\" \"\$R/usr/local/share/applications\" \"\$R/root/.local/share/applications\"; do " +
+                "[ -d \"\$P\" ] || continue; " +
                 "while IFS= read -r F; do " +
                 "N=\$(awk -F= '/^Name=/{print substr(\$0,index(\$0,\"=\")+1);exit}' \"\$F\"); " +
                 "E=\$(awk -F= '/^Exec=/{print substr(\$0,index(\$0,\"=\")+1);exit}' \"\$F\"); " +
                 "C=\$(awk -F= '/^Categories=/{print substr(\$0,index(\$0,\"=\")+1);exit}' \"\$F\"); " +
                 "I=\$(awk -F= '/^Icon=/{print substr(\$0,index(\$0,\"=\")+1);exit}' \"\$F\"); " +
-                "H=\$(awk -F= '/^(NoDisplay|Hidden)=/{if(\$2==\"true\") print \"yes\"}' \"\$F\" | head -n1); " +
+                "H=\$(awk -F= '/^(NoDisplay|Hidden)=/{v=tolower(\$2);if(v==\"true\"||v==\"1")print \"yes\"}' \"\$F\" | head -n1); " +
                 "[ -n \"\$N\" ] && [ -n \"\$E\" ] && [ -z \"\$H\" ] || continue; " +
-                "ICONFILE=\"\"; case \"\$I\" in /*) [ -f \"\$I\" ] && ICONFILE=\"\$I\";; *) for Q in \"\$R/usr/share/icons/hicolor/64x64/apps/\$I.png\" \"\$R/usr/share/icons/hicolor/48x48/apps/\$I.png\" \"\$R/usr/share/pixmaps/\$I.png\" \"\$R/usr/share/pixmaps/\$I\"; do [ -f \"\$Q\" ] && { ICONFILE=\"\$Q\"; break; }; done;; esac; " +
+                "ICONFILE=\"\"; case \"\$I\" in /*) [ -f \"\$R\$I\" ] && ICONFILE=\"\$R\$I\";; ?*) for Q in \"\$R/usr/share/icons/hicolor/128x128/apps/\$I.png\" \"\$R/usr/share/icons/hicolor/64x64/apps/\$I.png\" \"\$R/usr/share/icons/hicolor/48x48/apps/\$I.png\" \"\$R/usr/share/pixmaps/\$I.png\" \"\$R/usr/share/pixmaps/\$I\"; do [ -f \"\$Q\" ] && { ICONFILE=\"\$Q\"; break; }; done;; esac; " +
                 "ICON64=\"\"; [ -z \"\$ICONFILE\" ] || ICON64=\$(base64 \"\$ICONFILE\" 2>/dev/null | tr -d '\\n'); " +
-                "B=\$(basename \"\$F\" .desktop); printf '%s\\t%s\\t%s\\t%s\\t%s\\t%s\\n' \"\$D\" \"\$N\" \"\$B\" \"\$E\" \"\$C\" \"\$ICON64\"; done; done"
+                "B=\$(basename \"\$F\" .desktop); printf '%s\\t%s\\t%s\\t%s\\t%s\\t%s\\n' \"\$D\" \"\$N\" \"\$B\" \"\$E\" \"\$C\" \"\$ICON64\"; FOUND=1; " +
+                "done < <(find \"\$P\" -type f -name '*.desktop' 2>/dev/null | sort -u); " +
+                "done; [ \"\$FOUND\" = 1 ] || echo \"__MT_EMPTY__:\$D\"; done"
             val result = RootWindowBridge(this).runRoot(script)
             val parsed: List<LinuxDesktopApp> = result.lineSequence().mapNotNull { line ->
-                val p = line.split('\t')
+                if (line.startsWith("__MT_EMPTY__:")) return@mapNotNull null
+                val p = line.split('\t', limit = 6)
                 if (p.size >= 4 && p[1].isNotBlank() && p[2].isNotBlank()) {
                     val icon = p.getOrNull(5)?.takeIf { it.isNotBlank() }?.let { encoded ->
-                        try { android.graphics.BitmapFactory.decodeByteArray(android.util.Base64.decode(encoded, android.util.Base64.DEFAULT), 0, android.util.Base64.decode(encoded, android.util.Base64.DEFAULT).size) } catch (_: Exception) { null }
+                        try {
+                            val bytes = android.util.Base64.decode(encoded, android.util.Base64.DEFAULT)
+                            android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                        } catch (_: Exception) { null }
                     }
                     LinuxDesktopApp(p[0], p[1], p[2], p[3], p.getOrElse(4) { "" }, icon)
                 } else null
@@ -444,7 +457,19 @@ class GnomeHomeActivity : Activity() {
             runOnUiThread {
                 linuxApps = parsed
                 linuxScanRunning = false
-                if (!isFinishing && !isDestroyed) buildDesktop()
+                linuxScanSummary = if (parsed.isEmpty()) {
+                    "No launchable .desktop entries were found in installed distro application directories. " +
+                        "Install applications that provide desktop files, then refresh."
+                } else {
+                    "Found ${parsed.size} Linux applications across ${parsed.map { it.distro }.distinct().size} installed distributions."
+                }
+                if (!isFinishing && !isDestroyed) {
+                    buildDesktop()
+                    if (pendingApplicationDrawer) {
+                        pendingApplicationDrawer = false
+                        showApplicationDrawer()
+                    }
+                }
             }
         }.apply { isDaemon = true; name = "MT-Desk-LinuxAppScan"; start() }
     }
@@ -564,12 +589,19 @@ class GnomeHomeActivity : Activity() {
     }
 
     private fun showApplicationDrawer() {
+        if (linuxScanRunning && linuxApps.isEmpty()) {
+            pendingApplicationDrawer = true
+            Toast.makeText(this, "Scanning installed Linux applications…", Toast.LENGTH_SHORT).show()
+            return
+        }
         val entries = applicationMenuEntries()
         if (entries.isEmpty()) {
             AlertDialog.Builder(this).setTitle("Applications")
-                .setMessage(if (linuxScanRunning) "Scanning installed Linux applications…" else
-                    "No applications are currently visible. Turn Android apps or Linux apps on in Settings → Applications.")
-                .setPositiveButton("Settings") { _, _ -> showAppearance() }
+                .setMessage(linuxScanSummary.ifBlank {
+                    "No applications are currently visible. Turn Android apps or Linux apps on in Settings → Applications."
+                })
+                .setPositiveButton("Refresh") { _, _ -> refreshLinuxApps() }
+                .setNeutralButton("Settings") { _, _ -> showAppearance() }
                 .setNegativeButton("Close", null).show()
             return
         }
@@ -590,7 +622,7 @@ class GnomeHomeActivity : Activity() {
             setPadding(dp(12), dp(8), dp(12), dp(8))
         }
         root.addView(searchBox, LinearLayout.LayoutParams(-1, dp(46)))
-        var selectedSource = "Android"
+        var selectedSource = if (linuxApps.isNotEmpty()) "Linux" else "Android"
         val sourceBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         root.addView(sourceBar, LinearLayout.LayoutParams(-1, dp(44)))
         var categories = (listOf("All") + entries.filter { it.source == selectedSource }.map { it.category }.distinct().sorted()).toMutableList()
@@ -608,7 +640,7 @@ class GnomeHomeActivity : Activity() {
             sourceBar.removeAllViews()
             listOf("Android", "Linux").forEach { source ->
                 val sourceButton = Button(this).apply {
-                    text = if (source == "Android") "Android apps" else "Linux apps"
+                    text = if (source == "Android") "Android apps (${apps.size})" else "Linux apps (${linuxApps.size})"
                     isAllCaps = false; textSize = 11f; setTextColor(Color.WHITE)
                     background = rounded(if (selectedSource == source) themeColors()[1] else Color.rgb(45,51,66), 9)
                     setOnClickListener {
