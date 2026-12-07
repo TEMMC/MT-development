@@ -66,8 +66,16 @@ class LinuxDisplayHostActivity : Activity() {
         desktopId = intent.getStringExtra(EXTRA_DESKTOP_ID)?.takeIf { it.isNotBlank() }
         appLabel = intent.getStringExtra(EXTRA_APP_LABEL)?.takeIf { it.isNotBlank() }
         val backendPrefs = getSharedPreferences(PREFS, MODE_PRIVATE)
-        // Use the established Termux:X11 Android surface by default. Older builds
-        // implicitly selected Weston; do not carry that broken implicit default forward.
+        // One-time migration: older builds could persist Weston as the implicit
+        // default. Reset that legacy choice to the bundled upstream Termux:X11
+        // server; Wayland remains available only after the user explicitly selects it.
+        if (backendPrefs.getInt(KEY_BACKEND_PREFS_VERSION, 0) < 1) {
+            backendPrefs.edit()
+                .putString(KEY_BACKEND, BACKEND_X11)
+                .putBoolean(KEY_BACKEND_EXPLICIT, false)
+                .putInt(KEY_BACKEND_PREFS_VERSION, 1)
+                .apply()
+        }
         waylandPrimary = backendPrefs.getBoolean(KEY_BACKEND_EXPLICIT, false) &&
             backendPrefs.getString(KEY_BACKEND, BACKEND_X11) == BACKEND_WAYLAND
 
@@ -348,6 +356,7 @@ class LinuxDisplayHostActivity : Activity() {
         private const val PREFS = "mt_gnome"
         private const val KEY_BACKEND = "linux_display_backend"
         private const val KEY_BACKEND_EXPLICIT = "linux_display_backend_explicit"
+        private const val KEY_BACKEND_PREFS_VERSION = "linux_display_backend_prefs_version"
         private const val BACKEND_WAYLAND = "wayland"
         private const val BACKEND_X11 = "x11"
         private const val MAX_RECOVERY_ATTEMPTS = 2
