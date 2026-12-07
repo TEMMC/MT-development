@@ -52,18 +52,18 @@ internal object LinuxDistroLauncher {
      */
     /** Provision graphics tools in minimal guest root filesystems on first launch. */
     fun ensureGraphicsPackages(id: String, wayland: Boolean): Pair<Int, String> {
-        val required = if (wayland) "weston Xwayland xdpyinfo gtk-launch" else "xdpyinfo gtk-launch"
+        val required = if (wayland) "weston Xwayland openbox xterm xdpyinfo xsetroot gtk-launch" else "openbox xterm xdpyinfo xsetroot gtk-launch"
         val packageCommand = when (id) {
-            "debian", "ubuntu", "kali" -> "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y " + (if (wayland) "weston xwayland x11-utils dbus-daemon libgtk-3-bin" else "x11-utils libgtk-3-bin")
-            "alpine" -> "apk update && apk add " + (if (wayland) "weston xwayland xdpyinfo dbus gtk+3" else "xdpyinfo gtk+3")
-            "arch" -> "pacman -Sy --noconfirm " + (if (wayland) "weston xorg-xwayland xorg-xdpyinfo dbus gtk3" else "xorg-xdpyinfo gtk3")
-            "fedora", "rocky" -> "dnf install -y " + (if (wayland) "weston xorg-x11-server-Xwayland xorg-x11-utils dbus-daemon gtk3" else "xorg-x11-utils gtk3")
-            "void" -> "xbps-install -Sy " + (if (wayland) "weston xwayland xdpyinfo dbus gtk+3" else "xdpyinfo gtk+3")
-            "opensuse" -> "zypper --non-interactive refresh && zypper --non-interactive install " + (if (wayland) "weston xwayland xdpyinfo dbus-1 gtk3-tools" else "xdpyinfo gtk3-tools")
-            "gentoo" -> "emerge --sync && emerge --ask=n " + (if (wayland) "gui-wm/weston x11-base/xwayland x11-apps/xdpyinfo sys-apps/dbus x11-libs/gtk+:3" else "x11-apps/xdpyinfo x11-libs/gtk+:3")
+            "debian", "ubuntu", "kali" -> "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y " + (if (wayland) "weston xwayland x11-utils x11-xserver-utils openbox xterm dbus-daemon libgtk-3-bin" else "x11-utils x11-xserver-utils openbox xterm libgtk-3-bin")
+            "alpine" -> "apk update && apk add " + (if (wayland) "weston xwayland xdpyinfo xsetroot openbox xterm dbus gtk+3" else "xdpyinfo xsetroot openbox xterm gtk+3")
+            "arch" -> "pacman -Sy --noconfirm " + (if (wayland) "weston xorg-xwayland xorg-xdpyinfo xorg-xsetroot openbox xterm dbus gtk3" else "xorg-xdpyinfo xorg-xsetroot openbox xterm gtk3")
+            "fedora", "rocky" -> "dnf install -y " + (if (wayland) "weston xorg-x11-server-Xwayland xorg-x11-utils xorg-x11-server-utils openbox xterm dbus-daemon gtk3" else "xorg-x11-utils xorg-x11-server-utils openbox xterm gtk3")
+            "void" -> "xbps-install -Sy " + (if (wayland) "weston xwayland xdpyinfo xsetroot openbox xterm dbus gtk+3" else "xdpyinfo xsetroot openbox xterm gtk+3")
+            "opensuse" -> "zypper --non-interactive refresh && zypper --non-interactive install " + (if (wayland) "weston xwayland xdpyinfo xsetroot openbox xterm dbus-1 gtk3-tools" else "xdpyinfo xsetroot openbox xterm gtk3-tools")
+            "gentoo" -> "emerge --sync && emerge --ask=n " + (if (wayland) "gui-wm/weston x11-base/xwayland x11-apps/xdpyinfo x11-apps/xsetroot x11-wm/openbox x11-terms/xterm sys-apps/dbus x11-libs/gtk+:3" else "x11-apps/xdpyinfo x11-apps/xsetroot x11-wm/openbox x11-terms/xterm x11-libs/gtk+:3")
             else -> return Pair(127, "Automatic graphics provisioning is not configured for '$id'. Install: $required")
         }
-        val check = if (wayland) "command -v weston >/dev/null 2>&1 && command -v Xwayland >/dev/null 2>&1 && command -v xdpyinfo >/dev/null 2>&1 && command -v gtk-launch >/dev/null 2>&1" else "command -v xdpyinfo >/dev/null 2>&1 && command -v gtk-launch >/dev/null 2>&1"
+        val check = if (wayland) "command -v weston >/dev/null 2>&1 && command -v Xwayland >/dev/null 2>&1 && command -v openbox >/dev/null 2>&1 && command -v xterm >/dev/null 2>&1 && command -v xdpyinfo >/dev/null 2>&1 && command -v xsetroot >/dev/null 2>&1 && command -v gtk-launch >/dev/null 2>&1" else "command -v openbox >/dev/null 2>&1 && command -v xterm >/dev/null 2>&1 && command -v xdpyinfo >/dev/null 2>&1 && command -v xsetroot >/dev/null 2>&1 && command -v gtk-launch >/dev/null 2>&1"
         val waylandCheck = if (wayland) listOf(
             "command -v weston >/dev/null 2>&1 || { echo 'Weston is still missing after package installation'; exit 127; }",
             "command -v Xwayland >/dev/null 2>&1 || { echo 'Xwayland is still missing after package installation'; exit 127; }"
@@ -78,10 +78,46 @@ internal object LinuxDistroLauncher {
             fi
             command -v xdpyinfo >/dev/null 2>&1 || { echo 'xdpyinfo is still missing after package installation'; exit 127; }
             command -v gtk-launch >/dev/null 2>&1 || { echo 'gtk-launch is still missing after package installation'; exit 127; }
+            command -v openbox >/dev/null 2>&1 || { echo 'Openbox is still missing after package installation'; exit 127; }
+            command -v xterm >/dev/null 2>&1 || { echo 'xterm is still missing after package installation'; exit 127; }
+            command -v xsetroot >/dev/null 2>&1 || { echo 'xsetroot is still missing after package installation'; exit 127; }
             $waylandCheck
             echo 'Linux graphics dependencies are ready.'
         """.trimIndent()
         return runCommand(id, command, 1800)
+    }
+
+    /**
+     * Starts a lightweight X11 window manager on the embedded Termux:X11 server.
+     * It manages Linux windows without requiring a nested desktop compositor.
+     */
+    fun startX11WindowManager(id: String): Pair<Int, String> {
+        val command = """
+            set -eu
+            export HOME=/root USER=root LOGNAME=root DISPLAY=:0
+            unset WAYLAND_DISPLAY XAUTHORITY
+            mkdir -p /run/user/0
+            if [ -s /run/user/0/mt-openbox.pid ]; then
+                pid=$(cat /run/user/0/mt-openbox.pid 2>/dev/null || true)
+                if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+                    echo "Openbox already running (PID $pid)"
+                    exit 0
+                fi
+            fi
+            command -v openbox >/dev/null 2>&1 || { echo 'Openbox is not installed'; exit 127; }
+            xsetroot -solid '#172033'
+            nohup openbox --sm-disable >/tmp/mt-openbox.log 2>&1 </dev/null &
+            pid=$!
+            echo "$pid" > /run/user/0/mt-openbox.pid
+            sleep 1
+            if ! kill -0 "$pid" 2>/dev/null; then
+                cat /tmp/mt-openbox.log 2>/dev/null || true
+                echo 'Openbox exited during startup'
+                exit 1
+            fi
+            echo "Openbox window manager is running (PID $pid)"
+        """.trimIndent()
+        return runCommand(id, command, 30)
     }
 
     /** Proves that the Android Xorg socket accepts a real client, not just that it exists. */
@@ -90,6 +126,7 @@ internal object LinuxDistroLauncher {
             set -eu
             test -S /tmp/.X11-unix/X0 || { echo 'The Android X11 Unix socket is not mounted inside Linux'; exit 125; }
             command -v xdpyinfo >/dev/null 2>&1 || { echo 'xdpyinfo is missing'; exit 127; }
+            command -v xsetroot >/dev/null 2>&1 || { echo 'xsetroot is missing'; exit 127; }
             unset WAYLAND_DISPLAY XAUTHORITY
             export DISPLAY=:0
             xdpyinfo -display :0 >/tmp/mt-desk-x11-probe.log 2>&1 || {
@@ -98,7 +135,8 @@ internal object LinuxDistroLauncher {
                 exit 1
             }
             grep -E 'vendor string:|dimensions:' /tmp/mt-desk-x11-probe.log || true
-            echo 'Android-hosted X11 display is accepting Linux clients.'
+            xsetroot -solid '#172033'
+            echo 'Android-hosted X11 display accepted a real X11 client and root-window draw request.'
         """.trimIndent()
         return runCommand(id, command, 30)
     }
