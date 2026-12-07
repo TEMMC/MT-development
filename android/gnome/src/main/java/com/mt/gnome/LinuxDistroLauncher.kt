@@ -28,11 +28,19 @@ internal object LinuxDistroLauncher {
         val command = """
             set -e
             ${displayEnvironment()}
-            command -v gnome-terminal >/dev/null 2>&1 || { echo 'gnome-terminal executable not found'; exit 127; }
-            if command -v dbus-run-session >/dev/null 2>&1; then
-                nohup dbus-run-session -- gnome-terminal >/tmp/mt-desk-terminal.log 2>&1 </dev/null &
+            if command -v gnome-terminal >/dev/null 2>&1; then
+                if command -v dbus-run-session >/dev/null 2>&1; then
+                    nohup dbus-run-session -- gnome-terminal >/tmp/mt-desk-terminal.log 2>&1 </dev/null &
+                else
+                    nohup gnome-terminal >/tmp/mt-desk-terminal.log 2>&1 </dev/null &
+                fi
+                terminal_kind='GNOME Terminal'
+            elif command -v xterm >/dev/null 2>&1; then
+                nohup xterm -title 'MT-Desk Linux Terminal' -fa Monospace -fs 12 >/tmp/mt-desk-terminal.log 2>&1 </dev/null &
+                terminal_kind='xterm (X11 compatibility terminal)'
             else
-                nohup gnome-terminal >/tmp/mt-desk-terminal.log 2>&1 </dev/null &
+                echo 'Neither GNOME Terminal nor xterm is installed'
+                exit 127
             fi
             launch_pid=${'$'}!
             sleep 1
@@ -40,7 +48,7 @@ internal object LinuxDistroLauncher {
                 cat /tmp/mt-desk-terminal.log 2>/dev/null || true
                 exit 1
             fi
-            echo 'GNOME Terminal process started'
+            echo "${'$'}terminal_kind process started"
         """.trimIndent()
         return runCommand(id, command, 45)
     }
