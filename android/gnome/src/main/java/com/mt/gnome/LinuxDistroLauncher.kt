@@ -107,7 +107,27 @@ internal object LinuxDistroLauncher {
             mkdir -p /run/user/0
             if [ -s /run/user/0/mt-openbox.pid ]; then
                 pid=$(cat /run/user/0/mt-openbox.pid 2>/dev/null || true)
-                if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+                if [ -n "${'" ] && kill -0 "$pid" 2>/dev/null; then
+                    echo "Openbox already running (PID $pid)"
+                    exit 0
+                fi
+            fi
+            command -v openbox >/dev/null 2>&1 || { echo 'Openbox is not installed'; exit 127; }
+            xsetroot -solid '#172033'
+            nohup openbox --sm-disable >/tmp/mt-openbox.log 2>&1 </dev/null &
+            pid=${'
+            echo "$pid" > /run/user/0/mt-openbox.pid
+            sleep 1
+            if ! kill -0 "$pid" 2>/dev/null; then
+                cat /tmp/mt-openbox.log 2>/dev/null || true
+                echo 'Openbox exited during startup'
+                exit 1
+            fi
+            echo "Openbox window manager is running (PID $pid)"
+        """.trimIndent()
+        return runCommand(id, command, 30)
+    }
+}pid" ] && kill -0 "${'" 2>/dev/null; then
                     echo "Openbox already running (PID $pid)"
                     exit 0
                 fi
@@ -124,6 +144,330 @@ internal object LinuxDistroLauncher {
                 exit 1
             fi
             echo "Openbox window manager is running (PID $pid)"
+        """.trimIndent()
+        return runCommand(id, command, 30)
+    }
+}pid" 2>/dev/null; then
+                    echo "Openbox already running (PID ${')"
+                    exit 0
+                fi
+            fi
+            command -v openbox >/dev/null 2>&1 || { echo 'Openbox is not installed'; exit 127; }
+            xsetroot -solid '#172033'
+            nohup openbox --sm-disable >/tmp/mt-openbox.log 2>&1 </dev/null &
+            pid=$!
+            echo "$pid" > /run/user/0/mt-openbox.pid
+            sleep 1
+            if ! kill -0 "$pid" 2>/dev/null; then
+                cat /tmp/mt-openbox.log 2>/dev/null || true
+                echo 'Openbox exited during startup'
+                exit 1
+            fi
+            echo "Openbox window manager is running (PID $pid)"
+        """.trimIndent()
+        return runCommand(id, command, 30)
+    }
+}pid)"
+                    exit 0
+                fi
+            fi
+            command -v openbox >/dev/null 2>&1 || { echo 'Openbox is not installed'; exit 127; }
+            xsetroot -solid '#172033'
+            nohup openbox --sm-disable >/tmp/mt-openbox.log 2>&1 </dev/null &
+            pid=$!
+            echo "${'" > /run/user/0/mt-openbox.pid
+            sleep 1
+            if ! kill -0 "$pid" 2>/dev/null; then
+                cat /tmp/mt-openbox.log 2>/dev/null || true
+                echo 'Openbox exited during startup'
+                exit 1
+            fi
+            echo "Openbox window manager is running (PID $pid)"
+        """.trimIndent()
+        return runCommand(id, command, 30)
+    }
+}pid" > /run/user/0/mt-openbox.pid
+            sleep 1
+            if ! kill -0 "${'" 2>/dev/null; then
+                cat /tmp/mt-openbox.log 2>/dev/null || true
+                echo 'Openbox exited during startup'
+                exit 1
+            fi
+            echo "Openbox window manager is running (PID $pid)"
+        """.trimIndent()
+        return runCommand(id, command, 30)
+    }
+}pid" 2>/dev/null; then
+                cat /tmp/mt-openbox.log 2>/dev/null || true
+                echo 'Openbox exited during startup'
+                exit 1
+            fi
+            echo "Openbox window manager is running (PID ${')"
+        """.trimIndent()
+        return runCommand(id, command, 30)
+    }
+}pid)"
+        """.trimIndent()
+        return runCommand(id, command, 30)
+    }
+}!
+            echo "$pid" > /run/user/0/mt-openbox.pid
+            sleep 1
+            if ! kill -0 "$pid" 2>/dev/null; then
+                cat /tmp/mt-openbox.log 2>/dev/null || true
+                echo 'Openbox exited during startup'
+                exit 1
+            fi
+            echo "Openbox window manager is running (PID $pid)"
+        """.trimIndent()
+        return runCommand(id, command, 30)
+    }
+}pid" ] && kill -0 "${'" 2>/dev/null; then
+                    echo "Openbox already running (PID $pid)"
+                    exit 0
+                fi
+            fi
+            command -v openbox >/dev/null 2>&1 || { echo 'Openbox is not installed'; exit 127; }
+            xsetroot -solid '#172033'
+            nohup openbox --sm-disable >/tmp/mt-openbox.log 2>&1 </dev/null &
+            pid=${'
+            echo "$pid" > /run/user/0/mt-openbox.pid
+            sleep 1
+            if ! kill -0 "$pid" 2>/dev/null; then
+                cat /tmp/mt-openbox.log 2>/dev/null || true
+                echo 'Openbox exited during startup'
+                exit 1
+            fi
+            echo "Openbox window manager is running (PID $pid)"
+        """.trimIndent()
+        return runCommand(id, command, 30)
+    }
+}pid" 2>/dev/null; then
+                    echo "Openbox already running (PID ${')"
+                    exit 0
+                fi
+            fi
+            command -v openbox >/dev/null 2>&1 || { echo 'Openbox is not installed'; exit 127; }
+            xsetroot -solid '#172033'
+            nohup openbox --sm-disable >/tmp/mt-openbox.log 2>&1 </dev/null &
+            pid=$!
+            echo "$pid" > /run/user/0/mt-openbox.pid
+            sleep 1
+            if ! kill -0 "$pid" 2>/dev/null; then
+                cat /tmp/mt-openbox.log 2>/dev/null || true
+                echo 'Openbox exited during startup'
+                exit 1
+            fi
+            echo "Openbox window manager is running (PID $pid)"
+        """.trimIndent()
+        return runCommand(id, command, 30)
+    }
+}pid)"
+                    exit 0
+                fi
+            fi
+            command -v openbox >/dev/null 2>&1 || { echo 'Openbox is not installed'; exit 127; }
+            xsetroot -solid '#172033'
+            nohup openbox --sm-disable >/tmp/mt-openbox.log 2>&1 </dev/null &
+            pid=$!
+            echo "${'" > /run/user/0/mt-openbox.pid
+            sleep 1
+            if ! kill -0 "$pid" 2>/dev/null; then
+                cat /tmp/mt-openbox.log 2>/dev/null || true
+                echo 'Openbox exited during startup'
+                exit 1
+            fi
+            echo "Openbox window manager is running (PID $pid)"
+        """.trimIndent()
+        return runCommand(id, command, 30)
+    }
+}pid" > /run/user/0/mt-openbox.pid
+            sleep 1
+            if ! kill -0 "${'" 2>/dev/null; then
+                cat /tmp/mt-openbox.log 2>/dev/null || true
+                echo 'Openbox exited during startup'
+                exit 1
+            fi
+            echo "Openbox window manager is running (PID $pid)"
+        """.trimIndent()
+        return runCommand(id, command, 30)
+    }
+}pid" 2>/dev/null; then
+                cat /tmp/mt-openbox.log 2>/dev/null || true
+                echo 'Openbox exited during startup'
+                exit 1
+            fi
+            echo "Openbox window manager is running (PID ${')"
+        """.trimIndent()
+        return runCommand(id, command, 30)
+    }
+}pid)"
+        """.trimIndent()
+        return runCommand(id, command, 30)
+    }
+}!
+            echo "$pid" > /run/user/0/mt-openbox.pid
+            sleep 1
+            if ! kill -0 "$pid" 2>/dev/null; then
+                cat /tmp/mt-openbox.log 2>/dev/null || true
+                echo 'Openbox exited during startup'
+                exit 1
+            fi
+            echo "Openbox window manager is running (PID $pid)"
+        """.trimIndent()
+        return runCommand(id, command, 30)
+    }
+}pid" 2>/dev/null; then
+                    echo "Openbox already running (PID ${')"
+                    exit 0
+                fi
+            fi
+            command -v openbox >/dev/null 2>&1 || { echo 'Openbox is not installed'; exit 127; }
+            xsetroot -solid '#172033'
+            nohup openbox --sm-disable >/tmp/mt-openbox.log 2>&1 </dev/null &
+            pid=${'
+            echo "$pid" > /run/user/0/mt-openbox.pid
+            sleep 1
+            if ! kill -0 "$pid" 2>/dev/null; then
+                cat /tmp/mt-openbox.log 2>/dev/null || true
+                echo 'Openbox exited during startup'
+                exit 1
+            fi
+            echo "Openbox window manager is running (PID $pid)"
+        """.trimIndent()
+        return runCommand(id, command, 30)
+    }
+}pid)"
+                    exit 0
+                fi
+            fi
+            command -v openbox >/dev/null 2>&1 || { echo 'Openbox is not installed'; exit 127; }
+            xsetroot -solid '#172033'
+            nohup openbox --sm-disable >/tmp/mt-openbox.log 2>&1 </dev/null &
+            pid=$!
+            echo "${'" > /run/user/0/mt-openbox.pid
+            sleep 1
+            if ! kill -0 "$pid" 2>/dev/null; then
+                cat /tmp/mt-openbox.log 2>/dev/null || true
+                echo 'Openbox exited during startup'
+                exit 1
+            fi
+            echo "Openbox window manager is running (PID $pid)"
+        """.trimIndent()
+        return runCommand(id, command, 30)
+    }
+}pid" > /run/user/0/mt-openbox.pid
+            sleep 1
+            if ! kill -0 "${'" 2>/dev/null; then
+                cat /tmp/mt-openbox.log 2>/dev/null || true
+                echo 'Openbox exited during startup'
+                exit 1
+            fi
+            echo "Openbox window manager is running (PID $pid)"
+        """.trimIndent()
+        return runCommand(id, command, 30)
+    }
+}pid" 2>/dev/null; then
+                cat /tmp/mt-openbox.log 2>/dev/null || true
+                echo 'Openbox exited during startup'
+                exit 1
+            fi
+            echo "Openbox window manager is running (PID ${')"
+        """.trimIndent()
+        return runCommand(id, command, 30)
+    }
+}pid)"
+        """.trimIndent()
+        return runCommand(id, command, 30)
+    }
+}!
+            echo "$pid" > /run/user/0/mt-openbox.pid
+            sleep 1
+            if ! kill -0 "$pid" 2>/dev/null; then
+                cat /tmp/mt-openbox.log 2>/dev/null || true
+                echo 'Openbox exited during startup'
+                exit 1
+            fi
+            echo "Openbox window manager is running (PID $pid)"
+        """.trimIndent()
+        return runCommand(id, command, 30)
+    }
+}pid)"
+                    exit 0
+                fi
+            fi
+            command -v openbox >/dev/null 2>&1 || { echo 'Openbox is not installed'; exit 127; }
+            xsetroot -solid '#172033'
+            nohup openbox --sm-disable >/tmp/mt-openbox.log 2>&1 </dev/null &
+            pid=${'
+            echo "${'" > /run/user/0/mt-openbox.pid
+            sleep 1
+            if ! kill -0 "$pid" 2>/dev/null; then
+                cat /tmp/mt-openbox.log 2>/dev/null || true
+                echo 'Openbox exited during startup'
+                exit 1
+            fi
+            echo "Openbox window manager is running (PID $pid)"
+        """.trimIndent()
+        return runCommand(id, command, 30)
+    }
+}pid" > /run/user/0/mt-openbox.pid
+            sleep 1
+            if ! kill -0 "${'" 2>/dev/null; then
+                cat /tmp/mt-openbox.log 2>/dev/null || true
+                echo 'Openbox exited during startup'
+                exit 1
+            fi
+            echo "Openbox window manager is running (PID $pid)"
+        """.trimIndent()
+        return runCommand(id, command, 30)
+    }
+}pid" 2>/dev/null; then
+                cat /tmp/mt-openbox.log 2>/dev/null || true
+                echo 'Openbox exited during startup'
+                exit 1
+            fi
+            echo "Openbox window manager is running (PID ${')"
+        """.trimIndent()
+        return runCommand(id, command, 30)
+    }
+}pid)"
+        """.trimIndent()
+        return runCommand(id, command, 30)
+    }
+}!
+            echo "${'" > /run/user/0/mt-openbox.pid
+            sleep 1
+            if ! kill -0 "$pid" 2>/dev/null; then
+                cat /tmp/mt-openbox.log 2>/dev/null || true
+                echo 'Openbox exited during startup'
+                exit 1
+            fi
+            echo "Openbox window manager is running (PID $pid)"
+        """.trimIndent()
+        return runCommand(id, command, 30)
+    }
+}pid" > /run/user/0/mt-openbox.pid
+            sleep 1
+            if ! kill -0 "${'" 2>/dev/null; then
+                cat /tmp/mt-openbox.log 2>/dev/null || true
+                echo 'Openbox exited during startup'
+                exit 1
+            fi
+            echo "Openbox window manager is running (PID $pid)"
+        """.trimIndent()
+        return runCommand(id, command, 30)
+    }
+}pid" 2>/dev/null; then
+                cat /tmp/mt-openbox.log 2>/dev/null || true
+                echo 'Openbox exited during startup'
+                exit 1
+            fi
+            echo "Openbox window manager is running (PID ${')"
+        """.trimIndent()
+        return runCommand(id, command, 30)
+    }
+}pid)"
         """.trimIndent()
         return runCommand(id, command, 30)
     }
