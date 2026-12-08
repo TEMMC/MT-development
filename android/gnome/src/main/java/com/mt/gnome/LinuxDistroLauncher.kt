@@ -103,9 +103,12 @@ internal object LinuxDistroLauncher {
             unset WAYLAND_DISPLAY XAUTHORITY
             command -v openbox >/dev/null 2>&1 || { echo 'Openbox is not installed'; exit 127; }
             command -v tint2 >/dev/null 2>&1 || { echo 'tint2 taskbar is not installed'; exit 127; }
-            wm_pid=""
-            if [ -s /tmp/mt-openbox.pid ]; then
-                old_pid=${'
+            xsetroot -solid '#172033'
+            if ! ps -A | grep -q '[o]penbox'; then
+                nohup openbox --sm-disable >/tmp/mt-openbox.log 2>&1 </dev/null &
+            else
+                echo 'Openbox already running'
+            fi
             mkdir -p /root/.config/tint2
             cat > /root/.config/tint2/tint2rc <<'MTTINT2'
             panel_items = T
@@ -130,16 +133,18 @@ internal object LinuxDistroLauncher {
             taskbar_sort_order = none
             urgent_nb_of_blink = 7
             MTTINT2
-            if ! pgrep -x tint2 >/dev/null 2>&1; then
+            if ! ps -A | grep -q '[t]int2'; then
                 nohup tint2 -c /root/.config/tint2/tint2rc >/tmp/mt-tint2.log 2>&1 </dev/null &
+            else
+                echo 'Tint2 taskbar already running'
             fi
             sleep 1
-            if ! kill -0 "${'$'}wm_pid" 2>/dev/null; then
+            if ! ps -A | grep -q '[o]penbox'; then
                 cat /tmp/mt-openbox.log 2>/dev/null || true
                 echo 'Openbox exited during startup'
                 exit 1
             fi
-            echo "Openbox and XFCE-style top taskbar are running (PID ${'$'}wm_pid)"
+            echo 'Openbox and XFCE-style top taskbar are running.'
         """.trimIndent()
         return runCommand(id, command, 30)
     }
