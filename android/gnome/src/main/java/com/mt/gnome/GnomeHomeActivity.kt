@@ -722,8 +722,17 @@ class GnomeHomeActivity : Activity() {
                     }
                     row.addView(icon, LinearLayout.LayoutParams(dp(42), dp(42)))
                 } else {
-                    row.addView(label("🐧", 24, Color.WHITE, true).apply { gravity = Gravity.CENTER },
-                        LinearLayout.LayoutParams(dp(42), dp(42)))
+                    val linuxIcon = entry.linuxApp?.iconBitmap
+                    if (linuxIcon != null) {
+                        row.addView(ImageView(this).apply {
+                            setImageBitmap(linuxIcon)
+                            scaleType = ImageView.ScaleType.FIT_CENTER
+                            contentDescription = entry.name
+                        }, LinearLayout.LayoutParams(dp(42), dp(42)))
+                    } else {
+                        row.addView(label("🐧", 24, Color.WHITE, true).apply { gravity = Gravity.CENTER },
+                            LinearLayout.LayoutParams(dp(42), dp(42)))
+                    }
                 }
                 val textColumn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(9), 0, dp(4), 0) }
                 textColumn.addView(label(entry.name, 12, Color.WHITE, true))
