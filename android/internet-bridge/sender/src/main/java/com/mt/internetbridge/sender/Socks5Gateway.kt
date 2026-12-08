@@ -62,7 +62,6 @@ internal class Socks5Gateway(context: Context) : Closeable {
             networkCallback = callback
             connectivity.registerNetworkCallback(request, callback)
             refreshUpstream(onStatus)
-            onStatus("Authenticated SOCKS5 gateway listening on port $PORT")
 
             workers.execute {
                 while (running.get()) {
