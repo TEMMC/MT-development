@@ -243,6 +243,27 @@ class GnomeHomeActivity : Activity() {
             setOnClickListener { showDesktopMenu(this) }
         }
         top.addView(menu, LinearLayout.LayoutParams(-2, dp(38)))
+        if (prefs.getBoolean(LinuxDisplayHostActivity.KEY_MINIMIZED, false)) {
+            val minimized = Button(this).apply {
+                text = "▣  " + (prefs.getString(LinuxDisplayHostActivity.KEY_MINIMIZED_LABEL, "Linux apps") ?: "Linux apps")
+                isAllCaps = false
+                textSize = 10f
+                setTextColor(Color.WHITE)
+                background = rounded(themeColors()[1], 9)
+                setOnClickListener {
+                    val task = try {
+                        (getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager).appTasks
+                            .firstOrNull { it.taskInfo.topActivity?.className?.endsWith("LinuxDisplayHostActivity") == true }
+                    } catch (_: Exception) { null }
+                    try {
+                        if (task != null) task.moveToFront()
+                        else startActivity(Intent(this@GnomeHomeActivity, LinuxDisplayHostActivity::class.java)
+                            .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+                    } catch (_: Exception) { toast("Could not restore Linux display window") }
+                }
+            }
+            top.addView(minimized, LinearLayout.LayoutParams(-2, dp(36)).apply { rightMargin = dp(6) })
+        }
         top.addView(label(prefs.getString("desktop_profile_name", "Desktop") ?: "Desktop", 12, Color.WHITE, true).apply {
             gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), 0, 0, 0)
         }, LinearLayout.LayoutParams(0, -1, 1f))
@@ -494,17 +515,20 @@ class GnomeHomeActivity : Activity() {
     }
 
     private fun launchLinuxApp(app: LinuxDesktopApp) {
-        // Start the real display host before executing any Linux GUI desktop entry.
-        try {
-            val display = Intent(this, LinuxDisplayHostActivity::class.java)
-                .putExtra(LinuxDisplayHostActivity.EXTRA_DISTRO, app.distro)
-                .putExtra(LinuxDisplayHostActivity.EXTRA_DESKTOP_ID, app.desktopId)
-                .putExtra(LinuxDisplayHostActivity.EXTRA_APP_LABEL, app.name)
-            startActivity(display)
-        } catch (error: Throwable) {
-            AlertDialog.Builder(this).setTitle("Could not open Linux display")
-                .setMessage(error.message ?: error.toString())
-                .setPositiveButton("OK", null).show()
+        val display = Intent(this, LinuxDisplayHostActivity::class.java)
+            .putExtra(LinuxDisplayHostActivity.EXTRA_DISTRO, app.distro)
+            .putExtra(LinuxDisplayHostActivity.EXTRA_DESKTOP_ID, app.desktopId)
+            .putExtra(LinuxDisplayHostActivity.EXTRA_APP_LABEL, app.name)
+            .putExtra(LinuxDisplayHostActivity.EXTRA_DESKTOP_EXEC, app.exec)
+            .putExtra(LinuxDisplayHostActivity.EXTRA_DESKTOP_TERMINAL, app.terminal)
+        RootWindowBridge(this).launchFreeformLinuxDisplay(
+            app.distro, app.desktopId, app.name, app.exec, app.terminal
+        ) {
+            try { startActivity(display) } catch (error: Throwable) {
+                AlertDialog.Builder(this).setTitle("Could not open Linux display")
+                    .setMessage(error.message ?: error.toString())
+                    .setPositiveButton("OK", null).show()
+            }
         }
     }
 
@@ -1781,6 +1805,37 @@ class GnomeHomeActivity : Activity() {
 }
 
 private class RootWindowBridge(private val activity: Activity) {
+    fun launchFreeformLinuxDisplay(
+        distro: String,
+        desktopId: String,
+        label: String,
+        exec: String,
+        terminal: Boolean,
+        fallback: () -> Unit
+    ) {
+        Thread {
+            val orientation = "settings put global enable_freeform_support 1 && settings put global force_resizable_activities 1"
+            val component = "${activity.packageName}/com.mt.gnome.LinuxDisplayHostActivity"
+            val command = orientation +
+                " && am start --windowingMode 5 -n " + shellQuote(component) +
+                " --es " + shellQuote(LinuxDisplayHostActivity.EXTRA_DISTRO) + " " + shellQuote(distro) +
+                " --es " + shellQuote(LinuxDisplayHostActivity.EXTRA_DESKTOP_ID) + " " + shellQuote(desktopId) +
+                " --es " + shellQuote(LinuxDisplayHostActivity.EXTRA_APP_LABEL) + " " + shellQuote(label) +
+                " --es " + shellQuote(LinuxDisplayHostActivity.EXTRA_DESKTOP_EXEC) + " " + shellQuote(exec) +
+                " --ez " + shellQuote(LinuxDisplayHostActivity.EXTRA_DESKTOP_TERMINAL) + " " + if (terminal) "true" else "false"
+            val result = runRoot(command)
+            val launched = result.contains("Starting:") && !result.contains("Error:") &&
+                !result.contains("Exception") && result.contains("exit=0")
+            activity.runOnUiThread {
+                if (!launched) {
+                    Toast.makeText(activity, "Freeform Linux window unavailable; opening normally", Toast.LENGTH_LONG).show()
+                    fallback()
+                }
+            }
+        }.apply { isDaemon = true; name = "MT-Desk-LinuxFreeform"; start() }
+    }
+
+
     fun launchFreeformComponent(component: String, orientation: String, fallback: () -> Unit) {
         Thread {
             val rotationCommand = when (orientation) {
