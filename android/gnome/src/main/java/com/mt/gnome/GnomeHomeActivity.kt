@@ -499,7 +499,7 @@ class GnomeHomeActivity : Activity() {
                 linuxScanSummary = if (parsed.isEmpty()) {
                     "No launchable desktop entries were found. Entries with missing executables, hidden flags, or unavailable terminal emulators are excluded."
                 } else {
-                    "Found \${parsed.size} launchable Linux applications across \${parsed.map { it.distro }.distinct().size} installed distributions."
+                    "Found ${parsed.size} launchable Linux applications across ${parsed.map { it.distro }.distinct().size} installed distributions."
                 }
                 if (!isFinishing && !isDestroyed) {
                     buildDesktop()
