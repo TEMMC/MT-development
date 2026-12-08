@@ -33,6 +33,7 @@ class LinuxDisplayHostActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var backendToggle: TextView
     private lateinit var titleBar: LinearLayout
+    private lateinit var titleText: TextView
     private lateinit var maximizeButton: TextView
     private var maximized = false
     private var savedWindowWidth = 0
@@ -134,14 +135,14 @@ class LinuxDisplayHostActivity : Activity() {
             setPadding(8, 3, 8, 3)
             setBackgroundColor(0xFF202838.toInt())
         }
-        val title = TextView(this).apply {
+        titleText = TextView(this).apply {
             text = appLabel ?: "MT-Desk Linux desktop"
             setTextColor(Color.WHITE)
             textSize = 13f
             maxLines = 1
             setPadding(8, 0, 8, 0)
         }
-        titleBar.addView(title, LinearLayout.LayoutParams(0, -1, 1f))
+        titleBar.addView(titleText, LinearLayout.LayoutParams(0, -1, 1f))
         titleBar.addView(backendToggle)
         fun windowButton(caption: String, action: () -> Unit) = TextView(this).apply {
             text = caption
@@ -172,6 +173,7 @@ class LinuxDisplayHostActivity : Activity() {
         content.addView(titleBar, LinearLayout.LayoutParams(-1, dp(44)))
         content.addView(frame, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(content)
+        window.setLayout((resources.displayMetrics.widthPixels * .88f).toInt(), (resources.displayMetrics.heightPixels * .84f).toInt())
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         display.requestFocus()
         display.setOnKeyListener { _, keyCode, event ->
@@ -191,6 +193,23 @@ class LinuxDisplayHostActivity : Activity() {
             override fun surfaceDestroyed(holder: android.view.SurfaceHolder) {}
         })
         if (display.holder.surface.isValid) connectServer()
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        distro = intent.getStringExtra(EXTRA_DISTRO) ?: distro
+        desktopId = intent.getStringExtra(EXTRA_DESKTOP_ID)?.takeIf { it.isNotBlank() }
+        appLabel = intent.getStringExtra(EXTRA_APP_LABEL)?.takeIf { it.isNotBlank() }
+        desktopExec = intent.getStringExtra(EXTRA_DESKTOP_EXEC) ?: ""
+        desktopTerminal = intent.getBooleanExtra(EXTRA_DESKTOP_TERMINAL, false)
+        if (::titleText.isInitialized) titleText.text = appLabel ?: "MT-Desk Linux desktop"
+        // Reuse the already-connected LorieView/Xorg session. Each Linux client becomes
+        // another Openbox-managed window instead of creating a second Android renderer.
+        if (launched.get() && display.connected()) {
+            launched.set(false)
+            launchLinuxTerminal()
+        }
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density + 0.5f).toInt()
