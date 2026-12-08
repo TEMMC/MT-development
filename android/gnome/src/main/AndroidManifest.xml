@@ -32,7 +32,7 @@
             </intent-filter>
         </receiver>
         <service android:name="com.mt.os.x11.X11ServerService" android:enabled="true" android:exported="false" />
-        <activity android:name=".LinuxDisplayHostActivity" android:exported="false" android:screenOrientation="landscape" android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity android:name=".LinuxDisplayHostActivity" android:exported="false" android:launchMode="singleTask" android:resizeableActivity="true" android:screenOrientation="landscape" android:configChanges="orientation|screenSize|keyboardHidden" />
         <service android:name=".DesktopDockService" android:exported="false" />
         <service android:name=".PointerOverlayService" android:exported="false" />
         <service
