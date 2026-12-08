@@ -278,7 +278,7 @@ internal object LinuxDistroLauncher {
         return runCommand(id, command, 45)
     }
 
-    fun launchDesktopEntry(id: String, desktopId: String): Pair<Int, String> {
+    fun launchDesktopEntry(id: String, desktopId: String, terminal: Boolean = false, exec: String = ""): Pair<Int, String> {
         val safe = desktopId.replace(Regex("[^A-Za-z0-9_.-]"), "")
         if (safe.isBlank()) return Pair(2, "Invalid desktop entry identifier")
         val cleanExec = exec.replace(Regex("%[fFuUdDnNickvm]"), "").replace("%%", "%").trim()
