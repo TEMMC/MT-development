@@ -994,41 +994,6 @@ class GnomeHomeActivity : Activity() {
         buildDesktop()
     }
 
-    private fun loadApps() {
-        val flags = android.content.pm.PackageManager.MATCH_ALL
-        val query = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val discovered = packageManager.queryIntentActivities(query, flags).toMutableList()
-        val represented = discovered.mapNotNull { it.activityInfo?.packageName }.toMutableSet()
-
-        // Samsung and other OEM apps are not always returned by the launcher-intent query.
-        // Enumerate every installed package as well, then create a display entry when its
-        // launcher activity is hidden or absent. Such entries remain visible in the drawer.
-        val installed = try { packageManager.getInstalledApplications(flags) } catch (_: Exception) { emptyList() }
-        installed.forEach { appInfo ->
-            val pkg = appInfo.packageName ?: return@forEach
-            if (pkg == packageName || represented.contains(pkg)) return@forEach
-            val launchIntent = try { packageManager.getLaunchIntentForPackage(pkg) } catch (_: Exception) { null }
-            val resolved = launchIntent?.let {
-                try { packageManager.resolveActivity(it, flags) } catch (_: Exception) { null }
-            }
-            val entry = resolved?.takeIf { it.activityInfo != null } ?: ResolveInfo().apply {
-                activityInfo = ActivityInfo().apply {
-                    applicationInfo = appInfo
-                    packageName = pkg
-                    name = ""
-                    enabled = appInfo.enabled
-                }
-            }
-            discovered.add(entry)
-            represented.add(pkg)
-        }
-        apps = discovered
-            .filter { it.activityInfo?.packageName != packageName }
-            .distinctBy { it.activityInfo?.packageName + "/" + it.activityInfo?.name }
-            .sortedBy { it.loadLabel(packageManager).toString().lowercase(Locale.getDefault()) }
-        buildDesktop()
-    }
-
     private fun renderApps() {
         // Rebuild the unified desktop grid so a refresh never drops Linux shortcuts.
         if (::appGrid.isInitialized) buildDesktop()
