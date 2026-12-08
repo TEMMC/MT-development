@@ -8,7 +8,12 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import android.view.Gravity
+import android.view.MotionEvent
 import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.view.WindowManager
+import com.termux.x11.input.InputEventSender
+import com.termux.x11.input.TouchInputHandler
 import android.widget.TextView
 import com.mt.os.x11.X11ServiceClient
 import com.termux.x11.LorieView
@@ -27,6 +32,12 @@ class LinuxDisplayHostActivity : Activity() {
     private lateinit var display: LorieView
     private lateinit var status: TextView
     private lateinit var backendToggle: TextView
+    private lateinit var titleBar: LinearLayout
+    private lateinit var maximizeButton: TextView
+    private var maximized = false
+    private var savedWindowWidth = 0
+    private var savedWindowHeight = 0
+    private lateinit var touchInput: TouchInputHandler
     private var client: X11ServiceClient? = null
     private val launched = AtomicBoolean(false)
     private val main = Handler(Looper.getMainLooper())
@@ -97,23 +108,68 @@ class LinuxDisplayHostActivity : Activity() {
             setOnClickListener { toggleBackend() }
         }
         updateBackendToggle()
+        // Use the upstream Termux:X11 gesture pipeline. A raw mouse listener here
+        // swallowed tap/drag gestures and prevented clicks inside GTK applications.
+        touchInput = TouchInputHandler(this, InputEventSender(display))
+        display.isFocusable = true
+        display.isFocusableInTouchMode = true
+        display.setOnTouchListener { view, event ->
+            touchInput.handleTouchEvent(view, view, event)
+        }
+
         val frame = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         frame.addView(display, FrameLayout.LayoutParams(-1, -1))
         frame.addView(status, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START))
-        frame.addView(backendToggle, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END))
-        setContentView(frame)
-
-        display.setOnTouchListener { view, event ->
-            val x = event.x.coerceIn(0f, view.width.toFloat()).toInt()
-            val y = event.y.coerceIn(0f, view.height.toFloat()).toInt()
-            when (event.actionMasked) {
-                android.view.MotionEvent.ACTION_DOWN,
-                android.view.MotionEvent.ACTION_MOVE -> display.sendMouseEvent(x.toFloat(), y.toFloat(), 1, true, false)
-                android.view.MotionEvent.ACTION_UP,
-                android.view.MotionEvent.ACTION_CANCEL -> display.sendMouseEvent(x.toFloat(), y.toFloat(), 1, false, false)
-            }
-            true
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.BLACK)
         }
+        titleBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(8, 3, 8, 3)
+            setBackgroundColor(0xFF202838.toInt())
+        }
+        val title = TextView(this).apply {
+            text = appLabel ?: "MT-Desk Linux desktop"
+            setTextColor(Color.WHITE)
+            textSize = 13f
+            maxLines = 1
+            setPadding(8, 0, 8, 0)
+        }
+        titleBar.addView(title, LinearLayout.LayoutParams(0, -1, 1f))
+        titleBar.addView(backendToggle)
+        fun windowButton(caption: String, action: () -> Unit) = TextView(this).apply {
+            text = caption
+            setTextColor(Color.WHITE)
+            textSize = 18f
+            gravity = Gravity.CENTER
+            setPadding(14, 5, 14, 5)
+            setOnClickListener { action() }
+        }
+        val minimize = windowButton("—") {
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                .putBoolean(KEY_MINIMIZED, true)
+                .putString(KEY_MINIMIZED_LABEL, appLabel ?: "Linux applications")
+                .apply()
+            moveTaskToBack(true)
+        }
+        maximizeButton = windowButton("□") { toggleMaximize() }
+        val close = windowButton("×") {
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                .putBoolean(KEY_MINIMIZED, false)
+                .remove(KEY_MINIMIZED_LABEL)
+                .apply()
+            finish()
+        }
+        titleBar.addView(minimize)
+        titleBar.addView(maximizeButton)
+        titleBar.addView(close)
+        content.addView(titleBar, LinearLayout.LayoutParams(-1, dp(44)))
+        content.addView(frame, LinearLayout.LayoutParams(-1, 0, 1f))
+        setContentView(content)
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        display.requestFocus()
         display.setOnKeyListener { _, keyCode, event ->
             if (keyCode == android.view.KeyEvent.KEYCODE_BACK && event.action == android.view.KeyEvent.ACTION_UP) {
                 finish()
@@ -131,6 +187,23 @@ class LinuxDisplayHostActivity : Activity() {
             override fun surfaceDestroyed(holder: android.view.SurfaceHolder) {}
         })
         if (display.holder.surface.isValid) connectServer()
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density + 0.5f).toInt()
+
+    private fun toggleMaximize() {
+        val params = window.attributes
+        if (!maximized) {
+            savedWindowWidth = params.width.takeIf { it > 0 } ?: (resources.displayMetrics.widthPixels * .82f).toInt()
+            savedWindowHeight = params.height.takeIf { it > 0 } ?: (resources.displayMetrics.heightPixels * .82f).toInt()
+            window.setLayout(resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels)
+            maximizeButton.text = "❐"
+            maximized = true
+        } else {
+            window.setLayout(savedWindowWidth.coerceAtLeast(dp(320)), savedWindowHeight.coerceAtLeast(dp(240)))
+            maximizeButton.text = "□"
+            maximized = false
+        }
     }
 
     private fun updateBackendToggle() {
@@ -357,6 +430,8 @@ class LinuxDisplayHostActivity : Activity() {
         private const val KEY_BACKEND = "linux_display_backend"
         private const val KEY_BACKEND_EXPLICIT = "linux_display_backend_explicit"
         private const val KEY_BACKEND_PREFS_VERSION = "linux_display_backend_prefs_version"
+        const val KEY_MINIMIZED = "linux_display_minimized"
+        const val KEY_MINIMIZED_LABEL = "linux_display_minimized_label"
         private const val BACKEND_WAYLAND = "wayland"
         private const val BACKEND_X11 = "x11"
         private const val MAX_RECOVERY_ATTEMPTS = 2
