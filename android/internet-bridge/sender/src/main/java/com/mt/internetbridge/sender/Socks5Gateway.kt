@@ -32,44 +32,76 @@ internal class Socks5Gateway(context: Context) : Closeable {
     private val workers = Executors.newCachedThreadPool()
     @Volatile private var listener: ServerSocket? = null
     @Volatile private var upstream: Network? = null
+    @Volatile private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
     fun start(onStatus: (String) -> Unit) {
         if (!running.compareAndSet(false, true)) return
-        workers.execute {
-            try {
-                val network = selectUpstream()
-                upstream = network
-                val server = ServerSocket()
-                server.reuseAddress = true
-                server.bind(InetSocketAddress(PORT))
-                listener = server
-                onStatus("Authenticated SOCKS5 gateway listening on port $PORT")
-                while (running.get()) {
-                    val client = server.accept()
-                    workers.execute { handleClient(client, network) }
+        try {
+            val server = ServerSocket()
+            server.reuseAddress = true
+            server.bind(InetSocketAddress(PORT))
+            listener = server
+
+            // Track the actual Internet uplink continuously. Wi-Fi Direct is
+            // not an upstream Internet network and VPN networks are excluded.
+            val request = android.net.NetworkRequest.Builder()
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .build()
+            val callback = object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    refreshUpstream(onStatus)
                 }
-            } catch (t: Throwable) {
-                if (running.get()) {
-                    Log.e(TAG, "SOCKS5 gateway stopped", t)
-                    onStatus("SOCKS5 gateway error: ${t.message ?: t.javaClass.simpleName}")
+                override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+                    refreshUpstream(onStatus)
                 }
-            } finally {
-                running.set(false)
+                override fun onLost(network: Network) {
+                    if (upstream == network) upstream = null
+                    refreshUpstream(onStatus)
+                }
             }
+            networkCallback = callback
+            connectivity.registerNetworkCallback(request, callback)
+            refreshUpstream(onStatus)
+            onStatus("Authenticated SOCKS5 gateway listening on port $PORT")
+
+            workers.execute {
+                while (running.get()) {
+                    try {
+                        val client = server.accept()
+                        workers.execute {
+                            val network = upstream
+                            if (network == null) {
+                                try { client.close() } catch (_: Throwable) {}
+                            } else handleClient(client, network)
+                        }
+                    } catch (e: java.net.SocketException) {
+                        if (running.get()) Log.w(TAG, "SOCKS listener socket closed unexpectedly", e)
+                        break
+                    }
+                }
+            }
+        } catch (t: Throwable) {
+            running.set(false)
+            Log.e(TAG, "SOCKS5 gateway startup failed", t)
+            onStatus("SOCKS5 gateway startup error: ${t.message ?: t.javaClass.simpleName}")
         }
     }
 
-    private fun selectUpstream(): Network {
-        val active = connectivity.activeNetwork
-        val caps = active?.let { connectivity.getNetworkCapabilities(it) }
-        if (active != null && caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true &&
-            !caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return active
-        return connectivity.allNetworks.firstOrNull { network ->
-            val c = connectivity.getNetworkCapabilities(network)
-            c?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true &&
-                !c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI_AWARE) &&
-                !c.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
-        } ?: throw IllegalStateException("No active Internet uplink (Wi-Fi or mobile data)")
+    private fun refreshUpstream(onStatus: (String) -> Unit) {
+        val selected = try { selectUpstream() } catch (_: Throwable) { null }
+        val previous = upstream
+        upstream = selected
+        if (selected == null) {
+            onStatus("Waiting for Internet uplink — turn on Wi-Fi or mobile data")
+        } else if (selected != previous) {
+            val caps = connectivity.getNetworkCapabilities(selected)
+            val type = when {
+                caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true -> "Wi-Fi"
+                caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true -> "mobile data"
+                else -> "Internet"
+            }
+            onStatus("Internet uplink ready ($type); authenticated SOCKS5 gateway listening on port $PORT")
+        }
     }
 
     private fun handleClient(socket: Socket, network: Network) {
@@ -226,6 +258,9 @@ internal class Socks5Gateway(context: Context) : Closeable {
         running.set(false)
         try { listener?.close() } catch (_: Throwable) {}
         listener = null
+        try { networkCallback?.let { connectivity.unregisterNetworkCallback(it) } } catch (_: Throwable) {}
+        networkCallback = null
+        upstream = null
         workers.shutdownNow()
     }
 
