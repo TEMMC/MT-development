@@ -967,6 +967,39 @@ class GnomeHomeActivity : Activity() {
         val discovered = packageManager.queryIntentActivities(query, flags).toMutableList()
         val represented = discovered.mapNotNull { it.activityInfo?.packageName }.toMutableSet()
 
+        // Some OEM launcher activities are omitted from the launcher query. Include
+        // only packages that Android can resolve to a real launch activity; never
+        // synthesize a menu row that merely opens the package's App Info page.
+        val installed = try { packageManager.getInstalledApplications(flags) } catch (_: Exception) { emptyList() }
+        installed.forEach { appInfo ->
+            val pkg = appInfo.packageName ?: return@forEach
+            if (pkg == packageName || represented.contains(pkg) || !appInfo.enabled) return@forEach
+            val launchIntent = try { packageManager.getLaunchIntentForPackage(pkg) } catch (_: Exception) { null }
+                ?: return@forEach
+            val resolved = try { packageManager.resolveActivity(launchIntent, flags) } catch (_: Exception) { null }
+                ?: return@forEach
+            if (resolved.activityInfo == null || !resolved.activityInfo.enabled) return@forEach
+            discovered.add(resolved)
+            represented.add(pkg)
+        }
+        apps = discovered
+            .filter {
+                val info = it.activityInfo
+                info != null && info.packageName != packageName && info.enabled &&
+                    !info.name.isNullOrBlank() &&
+                    packageManager.getLaunchIntentForPackage(info.packageName) != null
+            }
+            .distinctBy { it.activityInfo?.packageName + "/" + it.activityInfo?.name }
+            .sortedBy { it.loadLabel(packageManager).toString().lowercase(Locale.getDefault()) }
+        buildDesktop()
+    }
+
+    private fun loadApps() {
+        val flags = android.content.pm.PackageManager.MATCH_ALL
+        val query = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val discovered = packageManager.queryIntentActivities(query, flags).toMutableList()
+        val represented = discovered.mapNotNull { it.activityInfo?.packageName }.toMutableSet()
+
         // Samsung and other OEM apps are not always returned by the launcher-intent query.
         // Enumerate every installed package as well, then create a display entry when its
         // launcher activity is hidden or absent. Such entries remain visible in the drawer.
