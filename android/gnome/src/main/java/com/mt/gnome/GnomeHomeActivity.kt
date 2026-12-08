@@ -496,7 +496,7 @@ class GnomeHomeActivity : Activity() {
                 linuxApps = parsed
                 linuxScanRunning = false
                 lastLinuxScanAt = System.currentTimeMillis()
-                linuxScanSummary = if (parsed.isEmpty()) {
+                linuxScanSummary = if (!result.contains("exit=0")) { "Linux application scan failed: " + result.takeLast(1200) } else if (parsed.isEmpty()) {
                     "No launchable desktop entries were found. Entries with missing executables, hidden flags, or unavailable terminal emulators are excluded."
                 } else {
                     "Found ${parsed.size} launchable Linux applications across ${parsed.map { it.distro }.distinct().size} installed distributions."
