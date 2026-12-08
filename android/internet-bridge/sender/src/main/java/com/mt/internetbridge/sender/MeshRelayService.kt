@@ -8,12 +8,28 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 
 /** Non-root Wi-Fi Direct group owner. No Android hotspot/tethering or su calls. */
 class MeshRelayService : Service() {
     private var gateway: WifiDirectGateway? = null
     private var socks: Socks5Gateway? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private var retryCount = 0
+    private val retryGroup = object : Runnable {
+        override fun run() {
+            if (gateway == null) return
+            gateway?.createGroup { ok, message ->
+                updateStatus(message)
+                if (ok) startSocksGateway() else {
+                    retryCount++
+                    handler.postDelayed(this, (5000L * retryCount.coerceAtMost(6)))
+                }
+            }
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -25,18 +41,18 @@ class MeshRelayService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (gateway == null) {
-            gateway = WifiDirectGateway(this)
-            gateway?.createGroup { ok, message ->
-                updateStatus(message)
-                if (ok) {
-                    socks = Socks5Gateway(this).also { server ->
-                        server.start { status -> updateStatus(status) }
-                    }
-                }
-            }
-        }
+        if (gateway == null) gateway = WifiDirectGateway(this)
+        handler.removeCallbacks(retryGroup)
+        retryCount = 0
+        retryGroup.run()
         return START_STICKY
+    }
+
+    private fun startSocksGateway() {
+        if (socks != null) return
+        socks = Socks5Gateway(this).also { server ->
+            server.start { status -> updateStatus(status) }
+        }
     }
 
     private fun updateStatus(value: String) {
@@ -47,6 +63,7 @@ class MeshRelayService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
         socks?.close()
         socks = null
         gateway?.removeGroup()
