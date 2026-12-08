@@ -103,21 +103,56 @@ internal object LinuxDistroLauncher {
             unset WAYLAND_DISPLAY XAUTHORITY
             mkdir -p /run/user/0
             if [ -s /run/user/0/mt-openbox.pid ]; then
-                pid=${'$'}(cat /run/user/0/mt-openbox.pid 2>/dev/null || true)
-                if [ -n "${'$'}pid" ] && kill -0 "${'$'}pid" 2>/dev/null; then
-                    echo "Openbox already running (PID ${'$'}pid)"
+                old_pid=${'$'}(cat /run/user/0/mt-openbox.pid 2>/dev/null || true)
+                if [ -n "${'$'}old_pid" ] && kill -0 "${'$'}old_pid" 2>/dev/null; then
+                    echo "Openbox already running (PID ${'$'}old_pid)"
                     exit 0
                 fi
             fi
             command -v openbox >/dev/null 2>&1 || { echo 'Openbox is not installed'; exit 127; }
+            command -v tint2 >/dev/null 2>&1 || { echo 'tint2 taskbar is not installed'; exit 127; }
             xsetroot -solid '#172033'
             nohup openbox --sm-disable >/tmp/mt-openbox.log 2>&1 </dev/null &
-            pid=${'
+            wm_pid=${'$'}!
+            echo "${'$'}wm_pid" > /run/user/0/mt-openbox.pid
+            mkdir -p /root/.config/tint2
+            cat > /root/.config/tint2/tint2rc <<'MTTINT2'
+            panel_items = T
+            panel_position = top center horizontal
+            panel_size = 100% 34
+            panel_margin = 0 0
+            panel_padding = 5 3 5
+            panel_background_id = 1
+            rounded = 0
+            border_width = 0
+            background_color = #202838 92
+            border_color = #202838 0
+            taskbar_mode = multi_desktop
+            taskbar_padding = 3 2 3
+            taskbar_background_id = 0
+            taskbar_active_background_id = 2
+            taskbar_name = 0
+            task_icon = 1
+            task_text = 1
+            task_width = 180
+            task_centered = 0
+            taskbar_sort_order = none
+            urgent_nb_of_blink = 7
+            MTTINT2
+            if ! pgrep -x tint2 >/dev/null 2>&1; then
+                nohup tint2 -c /root/.config/tint2/tint2rc >/tmp/mt-tint2.log 2>&1 </dev/null &
+            fi
+            sleep 1
+            if ! kill -0 "${'$'}wm_pid" 2>/dev/null; then
+                cat /tmp/mt-openbox.log 2>/dev/null || true
+                echo 'Openbox exited during startup'
+                exit 1
+            fi
+            echo "Openbox and XFCE-style top taskbar are running (PID ${'$'}wm_pid)"
         """.trimIndent()
         return runCommand(id, command, 30)
     }
 
-    /** Proves that the Android Xorg socket accepts a real client, not just that it exists. */
     fun checkX11Display(id: String): Pair<Int, String> {
         val command = """
             set -eu
