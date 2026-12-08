@@ -103,6 +103,28 @@ internal class Socks5Gateway(context: Context) : Closeable {
         }
     }
 
+    /**
+     * Pick a usable upstream network. Prefer Android's default network, then
+     * fall back to an available Wi-Fi, cellular, or Ethernet network.
+     * Wi-Fi Direct P2P and VPN transports are deliberately not selected.
+     */
+    private fun selectUpstream(): Network? {
+        fun usable(network: Network?): Boolean {
+            if (network == null) return false
+            val caps = connectivity.getNetworkCapabilities(network) ?: return false
+            if (!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) return false
+            if (!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_SUSPENDED)) return false
+            if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return false
+            return caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ||
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+        }
+
+        val active = connectivity.activeNetwork
+        if (usable(active)) return active
+        return connectivity.allNetworks.firstOrNull { usable(it) }
+    }
+
     private fun handleClient(socket: Socket, network: Network) {
         socket.use { client ->
             client.soTimeout = 30_000
