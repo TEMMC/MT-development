@@ -424,40 +424,49 @@ class GnomeHomeActivity : Activity() {
         linuxScanRunning = true
         linuxScanSummary = "Scanning installed Linux distributions…"
         Thread {
-            // Read standard XDG desktop entries from every installed distro rootfs.
-            // Keep this POSIX-shell compatible: the Android root launcher uses /system/bin/sh.
+            // XDG desktop entries are the application-menu source. Verify TryExec/Exec
+            // inside each distro before exposing an item as launchable.
             val roots = distroIds.joinToString(" ") { "/data/local/mt-os/distros/$it" }
-            val script = "set +e; for R in $roots; do " +
+            val script = "set +e; set -f; for R in $roots; do " +
                 "[ -x \"\$R/bin/sh\" ] || continue; D=\$(basename \"\$R\"); " +
                 "LIST=\"\$R/tmp/mt-desk-app-scan.list\"; mkdir -p \"\$R/tmp\"; : > \"\$LIST\"; " +
                 "for P in \"\$R/usr/share/applications\" \"\$R/usr/local/share/applications\" \"\$R/root/.local/share/applications\"; do " +
                 "[ -d \"\$P\" ] || continue; find \"\$P\" -type f -name '*.desktop' 2>/dev/null >> \"\$LIST\"; done; " +
-                "sort -u \"\$LIST\" -o \"\$LIST\"; FOUND=0; " +
+                "sort -u \"\$LIST\" -o \"\$LIST\"; " +
                 "while IFS= read -r F; do " +
                 "N=\$(awk -F= '/^Name=/{print substr(\$0,index(\$0,\"=\")+1);exit}' \"\$F\"); " +
                 "E=\$(awk -F= '/^Exec=/{print substr(\$0,index(\$0,\"=\")+1);exit}' \"\$F\"); " +
+                "T=\$(awk -F= 'tolower(\$1)==\"terminal\"{print tolower(\$2);exit}' \"\$F\"); " +
+                "TRY=\$(awk -F= '/^TryExec=/{print substr(\$0,index(\$0,\"=\")+1);exit}' \"\$F\"); " +
                 "C=\$(awk -F= '/^Categories=/{print substr(\$0,index(\$0,\"=\")+1);exit}' \"\$F\"); " +
                 "I=\$(awk -F= '/^Icon=/{print substr(\$0,index(\$0,\"=\")+1);exit}' \"\$F\"); " +
                 "H=\$(awk -F= '/^(NoDisplay|Hidden)=/{v=tolower(\$2);if(v==\"true\"||v==\"1\")print \"yes\"}' \"\$F\" | head -n1); " +
-                "[ -n \"\$N\" ] && [ -n \"\$E\" ] && [ -z \"\$H\" ] || continue; " +
+                "DB=\$(awk -F= 'tolower(\$1)==\"dbusactivatable\"{print tolower(\$2);exit}' \"\$F\"); " +
+                "[ -n \"\$N\" ] && [ -z \"\$H\" ] || continue; " +
+                "if [ -n \"\$TRY\" ]; then chroot \"\$R\" /bin/sh -c 'command -v \"\$1\" >/dev/null 2>&1' _ \"\$TRY\" || continue; fi; " +
+                "if [ -n \"\$E\" ]; then set -- \$E; BIN=\$1; " +
+                "if [ \"\$BIN\" = env ]; then shift; while [ \"\$#\" -gt 0 ]; do case \"\$1\" in *=*) shift;; *) break;; esac; done; BIN=\$1; fi; " +
+                "[ -n \"\$BIN\" ] || continue; chroot \"\$R\" /bin/sh -c 'command -v \"\$1\" >/dev/null 2>&1' _ \"\$BIN\" || continue; " +
+                "elif [ \"\$DB\" != true ] || ! chroot \"\$R\" /bin/sh -c 'command -v gtk-launch >/dev/null 2>&1'; then continue; fi; " +
+                "if [ \"\$T\" = true ]; then chroot \"\$R\" /bin/sh -c 'command -v xterm >/dev/null 2>&1 || command -v gnome-terminal >/dev/null 2>&1' || continue; fi; " +
                 "ICONFILE=\"\"; case \"\$I\" in /*) [ -f \"\$R\$I\" ] && ICONFILE=\"\$R\$I\";; ?*) " +
                 "for Q in \"\$R/usr/share/icons/hicolor/128x128/apps/\$I.png\" \"\$R/usr/share/icons/hicolor/64x64/apps/\$I.png\" \"\$R/usr/share/icons/hicolor/48x48/apps/\$I.png\" \"\$R/usr/share/pixmaps/\$I.png\" \"\$R/usr/share/pixmaps/\$I\"; do " +
                 "[ -f \"\$Q\" ] && { ICONFILE=\"\$Q\"; break; }; done;; esac; " +
                 "ICON64=\"\"; [ -z \"\$ICONFILE\" ] || ICON64=\$(base64 \"\$ICONFILE\" 2>/dev/null | tr -d '\\n'); " +
-                "B=\$(basename \"\$F\" .desktop); printf '%s\\t%s\\t%s\\t%s\\t%s\\t%s\\n' \"\$D\" \"\$N\" \"\$B\" \"\$E\" \"\$C\" \"\$ICON64\"; FOUND=1; " +
-                "done < \"\$LIST\"; rm -f \"\$LIST\"; [ \"\$FOUND\" = 1 ] || echo \"__MT_EMPTY__:\$D\"; done"
+                "B=\$(basename \"\$F\" .desktop); printf '%s\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\n' \"\$D\" \"\$N\" \"\$B\" \"\$E\" \"\$C\" \"\$ICON64\" \"\$T\"; " +
+                "done < \"\$LIST\"; rm -f \"\$LIST\"; done"
             val result = RootWindowBridge(this).runRoot(script)
             val parsed: List<LinuxDesktopApp> = result.lineSequence().mapNotNull { line ->
-                if (line.startsWith("__MT_EMPTY__:")) return@mapNotNull null
-                val p = line.split('\t', limit = 6)
-                if (p.size >= 4 && p[1].isNotBlank() && p[2].isNotBlank()) {
+                val p = line.split('\t', limit = 7)
+                if (p.size >= 4 && p[0].isNotBlank() && p[1].isNotBlank() && p[2].isNotBlank()) {
                     val icon = p.getOrNull(5)?.takeIf { it.isNotBlank() }?.let { encoded ->
                         try {
                             val bytes = android.util.Base64.decode(encoded, android.util.Base64.DEFAULT)
                             android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
                         } catch (_: Exception) { null }
                     }
-                    LinuxDesktopApp(p[0], p[1], p[2], p[3], p.getOrElse(4) { "" }, icon)
+                    LinuxDesktopApp(p[0], p[1], p[2], p[3], p.getOrElse(4) { "" }, icon,
+                        p.getOrElse(6) { "false" }.equals("true", ignoreCase = true))
                 } else null
             }.distinctBy { it.distro + ":" + it.desktopId }
                 .sortedBy { it.name.lowercase(Locale.getDefault()) }
@@ -467,10 +476,9 @@ class GnomeHomeActivity : Activity() {
                 linuxScanRunning = false
                 lastLinuxScanAt = System.currentTimeMillis()
                 linuxScanSummary = if (parsed.isEmpty()) {
-                    "No launchable .desktop entries were found in installed distro application directories. " +
-                        "Install applications that provide desktop files, then refresh."
+                    "No launchable desktop entries were found. Entries with missing executables, hidden flags, or unavailable terminal emulators are excluded."
                 } else {
-                    "Found ${parsed.size} Linux applications across ${parsed.map { it.distro }.distinct().size} installed distributions."
+                    "Found \${parsed.size} launchable Linux applications across \${parsed.map { it.distro }.distinct().size} installed distributions."
                 }
                 if (!isFinishing && !isDestroyed) {
                     buildDesktop()
