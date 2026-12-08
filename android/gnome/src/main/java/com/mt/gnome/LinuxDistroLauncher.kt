@@ -28,16 +28,12 @@ internal object LinuxDistroLauncher {
         val command = """
             set -e
             ${displayEnvironment()}
-            if command -v gnome-terminal >/dev/null 2>&1; then
-                if command -v dbus-run-session >/dev/null 2>&1; then
-                    nohup dbus-run-session -- gnome-terminal >/tmp/mt-desk-terminal.log 2>&1 </dev/null &
-                else
-                    nohup gnome-terminal >/tmp/mt-desk-terminal.log 2>&1 </dev/null &
-                fi
+            if command -v xterm >/dev/null 2>&1; then
+                nohup env DISPLAY=:0 GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb xterm -title 'MT-Desk Linux Terminal' -fa Monospace -fs 12 -e /bin/sh -l >/tmp/mt-desk-terminal.log 2>&1 </dev/null &
+                terminal_kind='xterm'
+            elif command -v gnome-terminal >/dev/null 2>&1; then
+                nohup env DISPLAY=:0 GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb gnome-terminal --disable-factory >/tmp/mt-desk-terminal.log 2>&1 </dev/null &
                 terminal_kind='GNOME Terminal'
-            elif command -v xterm >/dev/null 2>&1; then
-                nohup xterm -title 'MT-Desk Linux Terminal' -fa Monospace -fs 12 >/tmp/mt-desk-terminal.log 2>&1 </dev/null &
-                terminal_kind='xterm (X11 compatibility terminal)'
             else
                 echo 'Neither GNOME Terminal nor xterm is installed'
                 exit 127
