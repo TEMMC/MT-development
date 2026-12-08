@@ -58,11 +58,13 @@ class GnomeHomeActivity : Activity() {
     private var activeWorkspace = 1
     private val wallpaperRequest = 4102
     companion object { private const val KEY_SCREEN_OFF_LOCK_DELAY = "screen_off_lock_delay_seconds" }
-    private data class LinuxDesktopApp(val distro: String, val name: String, val desktopId: String, val exec: String, val categories: String = "", val iconBitmap: android.graphics.Bitmap? = null)
+    private data class LinuxDesktopApp(val distro: String, val name: String, val desktopId: String, val exec: String, val categories: String = "", val iconBitmap: android.graphics.Bitmap? = null, val terminal: Boolean = false)
     private var linuxApps: List<LinuxDesktopApp> = emptyList()
     private var linuxScanRunning = false
     private var pendingApplicationDrawer = false
     private var linuxScanSummary = ""
+    private var lastLinuxScanAt = 0L
+    private var applicationDrawerRefresh: (() -> Unit)? = null
     private var lockScreenLaunching = false
     private val screenLockHandler = Handler(Looper.getMainLooper())
     private val screenOffLock = Runnable {
@@ -140,7 +142,10 @@ class GnomeHomeActivity : Activity() {
             }
         }
         if (::clock.isInitialized) updateClock()
-        if (::desktop.isInitialized) refreshLinuxApps()
+        if (::desktop.isInitialized) {
+            if (prefs.getBoolean(LinuxDisplayHostActivity.KEY_MINIMIZED, false)) buildDesktop()
+            refreshLinuxApps()
+        }
         if (::resolution.isInitialized) updateResolution()
         if (::rootStatus.isInitialized) updateRootStatus()
     }
@@ -413,8 +418,9 @@ class GnomeHomeActivity : Activity() {
         })
     }
 
-    private fun refreshLinuxApps() {
+    private fun refreshLinuxApps(force: Boolean = false) {
         if (linuxScanRunning) return
+        if (!force && linuxApps.isNotEmpty() && System.currentTimeMillis() - lastLinuxScanAt < 120_000L) return
         linuxScanRunning = true
         linuxScanSummary = "Scanning installed Linux distributions…"
         Thread {
@@ -459,6 +465,7 @@ class GnomeHomeActivity : Activity() {
             runOnUiThread {
                 linuxApps = parsed
                 linuxScanRunning = false
+                lastLinuxScanAt = System.currentTimeMillis()
                 linuxScanSummary = if (parsed.isEmpty()) {
                     "No launchable .desktop entries were found in installed distro application directories. " +
                         "Install applications that provide desktop files, then refresh."
@@ -467,6 +474,8 @@ class GnomeHomeActivity : Activity() {
                 }
                 if (!isFinishing && !isDestroyed) {
                     buildDesktop()
+                    applicationDrawerRefresh?.invoke()
+                    applicationDrawerRefresh = null
                     if (pendingApplicationDrawer) {
                         pendingApplicationDrawer = false
                         showApplicationDrawer()
@@ -508,7 +517,7 @@ class GnomeHomeActivity : Activity() {
                 1 -> openTerminalWindow()
                 2 -> openInternalWindow(FileManagerActivity::class.java)
                 3 -> showDesktopCustomizer()
-                4 -> refreshLinuxApps()
+                4 -> refreshLinuxApps(force = true)
                 5 -> showWorkspaceSwitcher()
                 6 -> startActivity(Intent(this, LinuxGraphicsTestActivity::class.java))
                 7 -> startActivity(Intent(Settings.ACTION_SETTINGS))
@@ -591,12 +600,7 @@ class GnomeHomeActivity : Activity() {
     }
 
     private fun showApplicationDrawer() {
-        if (linuxScanRunning && linuxApps.isEmpty()) {
-            pendingApplicationDrawer = true
-            Toast.makeText(this, "Scanning installed Linux applications…", Toast.LENGTH_SHORT).show()
-            return
-        }
-        val entries = applicationMenuEntries()
+        var entries = applicationMenuEntries()
         if (entries.isEmpty()) {
             AlertDialog.Builder(this).setTitle("Applications")
                 .setMessage(linuxScanSummary.ifBlank {
@@ -624,7 +628,7 @@ class GnomeHomeActivity : Activity() {
             setPadding(dp(12), dp(8), dp(12), dp(8))
         }
         root.addView(searchBox, LinearLayout.LayoutParams(-1, dp(46)))
-        var selectedSource = if (linuxApps.isNotEmpty()) "Linux" else "Android"
+        var selectedSource = if (linuxApps.isNotEmpty() || linuxScanRunning) "Linux" else "Android"
         val sourceBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         root.addView(sourceBar, LinearLayout.LayoutParams(-1, dp(44)))
         var categories = (listOf("All") + entries.filter { it.source == selectedSource }.map { it.category }.distinct().sorted()).toMutableList()
@@ -670,7 +674,7 @@ class GnomeHomeActivity : Activity() {
             val term = searchBox.text.toString().trim().lowercase(Locale.ROOT)
             val filtered = entries.filter { it.source == selectedSource && (selectedCategory == "All" || it.category == selectedCategory) &&
                 (term.isEmpty() || it.name.lowercase(Locale.ROOT).contains(term) || it.category.lowercase(Locale.ROOT).contains(term)) }
-            if (filtered.isEmpty()) appList.addView(label("No matching applications", 12, muted).apply { setPadding(dp(12), dp(18), dp(12), dp(18)) })
+            if (filtered.isEmpty()) appList.addView(label(if (linuxScanRunning && selectedSource == "Linux") "Scanning installed Linux applications…" else "No launchable applications found", 12, muted).apply { setPadding(dp(12), dp(18), dp(12), dp(18)) })
             filtered.forEach { entry ->
                 val row = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
@@ -730,6 +734,16 @@ class GnomeHomeActivity : Activity() {
         dialog.show()
         dialog.window?.setLayout((resources.displayMetrics.widthPixels * .94f).toInt(),
             (resources.displayMetrics.heightPixels * .86f).toInt())
+        if (linuxScanRunning || linuxApps.isEmpty()) {
+            applicationDrawerRefresh = {
+                entries = applicationMenuEntries()
+                if (linuxApps.isNotEmpty()) selectedSource = "Linux"
+                categories = (listOf("All") + entries.filter { it.source == selectedSource }.map { it.category }.distinct().sorted()).toMutableList()
+                selectedCategory = "All"
+                renderApps()
+            }
+            if (!linuxScanRunning && linuxApps.isEmpty()) refreshLinuxApps(force = true)
+        }
     }
 
     private fun showDesktopCustomizer() {
