@@ -66,7 +66,7 @@ internal object LinuxDistroLauncher {
             "alpine" -> "apk update && apk add " + (if (wayland) "weston xwayland xdpyinfo xsetroot openbox tint2 xterm dbus gtk+3" else "xdpyinfo xsetroot openbox tint2 xterm gtk+3")
             "arch" -> "pacman -Sy --noconfirm " + (if (wayland) "weston xorg-xwayland xorg-xdpyinfo xorg-xsetroot openbox tint2 xterm dbus gtk3" else "xorg-xdpyinfo xorg-xsetroot openbox tint2 xterm gtk3")
             "fedora", "rocky" -> "dnf install -y " + (if (wayland) "weston xorg-x11-server-Xwayland xorg-x11-utils xsetroot openbox tint2 xterm dbus-daemon gtk3" else "xorg-x11-utils xsetroot openbox tint2 xterm gtk3")
-            "void" -> "xbps-install -Sy " + (if (wayland) "weston xwayland xdpyinfo xsetroot openbox tint2 xterm dbus gtk+3" else "xdpyinfo xsetroot openbox xterm gtk+3")
+            "void" -> "xbps-install -Sy " + (if (wayland) "weston xwayland xdpyinfo xsetroot openbox tint2 xterm dbus gtk+3" else "xdpyinfo xsetroot openbox tint2 xterm gtk+3")
             "opensuse" -> "zypper --non-interactive refresh && zypper --non-interactive install " + (if (wayland) "weston xwayland xdpyinfo xsetroot openbox tint2 xterm dbus-1 gtk3-tools" else "xdpyinfo xsetroot openbox tint2 xterm gtk3-tools")
             "gentoo" -> "emerge --sync && emerge --ask=n " + (if (wayland) "gui-wm/weston x11-base/xwayland x11-apps/xdpyinfo x11-apps/xsetroot x11-wm/openbox x11-misc/tint2 x11-terms/xterm sys-apps/dbus x11-libs/gtk+:3" else "x11-apps/xdpyinfo x11-apps/xsetroot x11-wm/openbox x11-misc/tint2 x11-terms/xterm x11-libs/gtk+:3")
             else -> return Pair(127, "Automatic graphics provisioning is not configured for '$id'. Install: $required")
