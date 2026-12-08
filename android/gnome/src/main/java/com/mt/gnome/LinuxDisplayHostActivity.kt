@@ -44,6 +44,8 @@ class LinuxDisplayHostActivity : Activity() {
     private var distro: String = "debian"
     private var desktopId: String? = null
     private var appLabel: String? = null
+    private var desktopExec: String = ""
+    private var desktopTerminal: Boolean = false
     @Volatile private var waylandPrimary = true
     @Volatile private var recovering = false
     private var recoveryAttempts = 0
@@ -76,6 +78,8 @@ class LinuxDisplayHostActivity : Activity() {
         distro = intent.getStringExtra(EXTRA_DISTRO) ?: "debian"
         desktopId = intent.getStringExtra(EXTRA_DESKTOP_ID)?.takeIf { it.isNotBlank() }
         appLabel = intent.getStringExtra(EXTRA_APP_LABEL)?.takeIf { it.isNotBlank() }
+        desktopExec = intent.getStringExtra(EXTRA_DESKTOP_EXEC) ?: ""
+        desktopTerminal = intent.getBooleanExtra(EXTRA_DESKTOP_TERMINAL, false)
         val backendPrefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         // One-time migration: older builds could persist Weston as the implicit
         // default. Reset that legacy choice to the bundled upstream Termux:X11
@@ -317,7 +321,7 @@ class LinuxDisplayHostActivity : Activity() {
                 result = if (targetId.isNullOrBlank()) {
                     LinuxDistroLauncher.launchGnomeTerminalWayland(distro)
                 } else {
-                    LinuxDistroLauncher.launchDesktopEntryWayland(distro, targetId)
+                    LinuxDistroLauncher.launchDesktopEntryWayland(distro, targetId, desktopTerminal, desktopExec)
                 }
                 if (result.first == 0) {
                     recoveryAttempts = 0
@@ -336,7 +340,7 @@ class LinuxDisplayHostActivity : Activity() {
                 result = if (targetId.isNullOrBlank()) {
                     LinuxDistroLauncher.launchGnomeTerminal(distro)
                 } else {
-                    LinuxDistroLauncher.launchDesktopEntry(distro, targetId)
+                    LinuxDistroLauncher.launchDesktopEntry(distro, targetId, desktopTerminal, desktopExec)
                 }
             }
             runOnUiThread {
@@ -404,6 +408,7 @@ class LinuxDisplayHostActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_MINIMIZED, false).apply()
         if (waylandPrimary && launched.get()) main.postDelayed(healthCheck, 3000L)
     }
 
@@ -426,6 +431,8 @@ class LinuxDisplayHostActivity : Activity() {
         const val EXTRA_DISTRO = "com.mt.gnome.extra.DISTRO"
         const val EXTRA_DESKTOP_ID = "com.mt.gnome.extra.DESKTOP_ID"
         const val EXTRA_APP_LABEL = "com.mt.gnome.extra.APP_LABEL"
+        const val EXTRA_DESKTOP_EXEC = "com.mt.gnome.extra.DESKTOP_EXEC"
+        const val EXTRA_DESKTOP_TERMINAL = "com.mt.gnome.extra.DESKTOP_TERMINAL"
         private const val PREFS = "mt_gnome"
         private const val KEY_BACKEND = "linux_display_backend"
         private const val KEY_BACKEND_EXPLICIT = "linux_display_backend_explicit"
