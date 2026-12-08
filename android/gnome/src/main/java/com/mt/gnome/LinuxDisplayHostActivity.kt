@@ -330,7 +330,12 @@ class LinuxDisplayHostActivity : Activity() {
             val result: Pair<Int, String>
             if (waylandPrimary) {
                 statusOnMain("Starting Weston Wayland compositor with Xwayland…")
-                val compositor = LinuxDistroLauncher.startWaylandCompositor(distro)
+                val existingWayland = LinuxDistroLauncher.checkWaylandCompositor(distro)
+                val compositor = if (existingWayland.first == 0) {
+                    Pair(0, "Existing Wayland/Xwayland session reused")
+                } else {
+                    LinuxDistroLauncher.startWaylandCompositor(distro)
+                }
                 if (compositor.first != 0) {
                     runOnUiThread {
                         showFailure("Wayland startup failed. Install the 'weston' and 'xwayland' packages in this distribution, or choose X11 fallback.\n${compositor.second}")
