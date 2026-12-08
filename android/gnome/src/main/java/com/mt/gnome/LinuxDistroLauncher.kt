@@ -263,26 +263,26 @@ internal object LinuxDistroLauncher {
             export HOME=/root USER=root LOGNAME=root
             export XDG_RUNTIME_DIR=/run/user/0 WAYLAND_DISPLAY=wayland-0 XDG_SESSION_TYPE=wayland
             export GDK_BACKEND=wayland,x11 QT_QPA_PLATFORM='wayland;xcb' SDL_VIDEODRIVER=wayland,x11
-            export DISPLAY=$(cat /run/user/0/mt-xwayland-display)
-            if [ '\${terminal}' = 'true' ]; then
-                [ -n '\${cleanExec}' ] || { echo 'Terminal desktop entry has no Exec command'; exit 2; }
+            export DISPLAY=${'(cat /run/user/0/mt-xwayland-display)
+            if [ '${terminal}' = 'true' ]; then
+                [ -n '${cleanExec}' ] || { echo 'Terminal desktop entry has no Exec command'; exit 2; }
                 command -v xterm >/dev/null 2>&1 || { echo 'xterm is not installed'; exit 127; }
-                nohup xterm -title 'MT-Desk Linux terminal' -e /bin/sh -lc \${quote(terminalCommand)} >/tmp/mt-desk-wayland-app.log 2>&1 </dev/null &
+                nohup xterm -title 'MT-Desk Linux terminal' -e /bin/sh -lc ${quote(terminalCommand)} >/tmp/mt-desk-wayland-app.log 2>&1 </dev/null &
             else
                 command -v gtk-launch >/dev/null 2>&1 || { echo 'gtk-launch is not installed'; exit 127; }
                 if command -v dbus-run-session >/dev/null 2>&1; then
-                    nohup dbus-run-session -- env DISPLAY="$DISPLAY" GDK_BACKEND=wayland,x11 QT_QPA_PLATFORM='wayland;xcb' gtk-launch '\${safe}' >/tmp/mt-desk-wayland-app.log 2>&1 </dev/null &
+                    nohup dbus-run-session -- env DISPLAY="@@DOLLAR@@DISPLAY" GDK_BACKEND=wayland,x11 QT_QPA_PLATFORM='wayland;xcb' gtk-launch '${safe}' >/tmp/mt-desk-wayland-app.log 2>&1 </dev/null &
                 else
-                    nohup env DISPLAY="$DISPLAY" GDK_BACKEND=wayland,x11 QT_QPA_PLATFORM='wayland;xcb' gtk-launch '\${safe}' >/tmp/mt-desk-wayland-app.log 2>&1 </dev/null &
+                    nohup env DISPLAY="@@DOLLAR@@DISPLAY" GDK_BACKEND=wayland,x11 QT_QPA_PLATFORM='wayland;xcb' gtk-launch '${safe}' >/tmp/mt-desk-wayland-app.log 2>&1 </dev/null &
                 fi
             fi
-            launch_pid=$!
+            launch_pid=@@DOLLAR@@!
             sleep 1
-            if ! kill -0 "$launch_pid" 2>/dev/null; then
+            if ! kill -0 "@@DOLLAR@@launch_pid" 2>/dev/null; then
                 cat /tmp/mt-desk-wayland-app.log 2>/dev/null || true
                 exit 1
             fi
-            echo "Linux application launch requested through Wayland: \${safe}"
+            echo "Linux application launch requested through Wayland: ${safe}"
         """.trimIndent()
         return runCommand(id, command, 45)
     }
@@ -296,18 +296,280 @@ internal object LinuxDistroLauncher {
             set -e
             ${displayEnvironment()}
             if [ '${terminal}' = 'true' ]; then
-                [ -n '$cleanExec' ] || { echo 'Terminal desktop entry has no Exec command'; exit 2; }
+                [ -n '${cleanExec}' ] || { echo 'Terminal desktop entry has no Exec command'; exit 2; }
                 command -v xterm >/dev/null 2>&1 || { echo 'xterm is not installed'; exit 127; }
                 nohup env DISPLAY=:0 GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb xterm -title 'MT-Desk Linux terminal' -e /bin/sh -lc ${quote(terminalCommand)} >/tmp/mt-desk-app.log 2>&1 </dev/null &
-            } else {
+            else
                 command -v gtk-launch >/dev/null 2>&1 || { echo 'gtk-launch is not installed'; exit 127; }
                 if command -v dbus-run-session >/dev/null 2>&1; then
-                    nohup dbus-run-session -- env DISPLAY=:0 GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb SDL_VIDEODRIVER=x11 gtk-launch '$safe' >/tmp/mt-desk-app.log 2>&1 </dev/null &
+                    nohup dbus-run-session -- env DISPLAY=:0 GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb SDL_VIDEODRIVER=x11 gtk-launch '${safe}' >/tmp/mt-desk-app.log 2>&1 </dev/null &
                 else
-                    nohup env DISPLAY=:0 GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb SDL_VIDEODRIVER=x11 gtk-launch '$safe' >/tmp/mt-desk-app.log 2>&1 </dev/null &
+                    nohup env DISPLAY=:0 GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb SDL_VIDEODRIVER=x11 gtk-launch '${safe}' >/tmp/mt-desk-app.log 2>&1 </dev/null &
                 fi
             fi
-            launch_pid=${'        return runCommand(id, command, 45)
+            launch_pid=@@DOLLAR@@!
+            sleep 1
+            if ! kill -0 "@@DOLLAR@@launch_pid" 2>/dev/null; then
+                cat /tmp/mt-desk-app.log 2>/dev/null || true
+                exit 1
+            fi
+            echo "Linux application launch requested: ${safe} (DISPLAY=@@DOLLAR@@DISPLAY)"
+        """.trimIndent()
+        return runCommand(id, command, 45)
+    }
+
+}(cat /run/user/0/mt-xwayland-display)
+            if [ '${terminal}' = 'true' ]; then
+                [ -n '${cleanExec}' ] || { echo 'Terminal desktop entry has no Exec command'; exit 2; }
+                command -v xterm >/dev/null 2>&1 || { echo 'xterm is not installed'; exit 127; }
+                nohup xterm -title 'MT-Desk Linux terminal' -e /bin/sh -lc ${quote(terminalCommand)} >/tmp/mt-desk-wayland-app.log 2>&1 </dev/null &
+            else
+                command -v gtk-launch >/dev/null 2>&1 || { echo 'gtk-launch is not installed'; exit 127; }
+                if command -v dbus-run-session >/dev/null 2>&1; then
+                    nohup dbus-run-session -- env DISPLAY="${'DISPLAY" GDK_BACKEND=wayland,x11 QT_QPA_PLATFORM='wayland;xcb' gtk-launch '${safe}' >/tmp/mt-desk-wayland-app.log 2>&1 </dev/null &
+                else
+                    nohup env DISPLAY="@@DOLLAR@@DISPLAY" GDK_BACKEND=wayland,x11 QT_QPA_PLATFORM='wayland;xcb' gtk-launch '${safe}' >/tmp/mt-desk-wayland-app.log 2>&1 </dev/null &
+                fi
+            fi
+            launch_pid=@@DOLLAR@@!
+            sleep 1
+            if ! kill -0 "@@DOLLAR@@launch_pid" 2>/dev/null; then
+                cat /tmp/mt-desk-wayland-app.log 2>/dev/null || true
+                exit 1
+            fi
+            echo "Linux application launch requested through Wayland: ${safe}"
+        """.trimIndent()
+        return runCommand(id, command, 45)
+    }
+
+    fun launchDesktopEntry(id: String, desktopId: String, terminal: Boolean = false, exec: String = ""): Pair<Int, String> {
+        val safe = desktopId.replace(Regex("[^A-Za-z0-9_.-]"), "")
+        if (safe.isBlank()) return Pair(2, "Invalid desktop entry identifier")
+        val cleanExec = exec.replace(Regex("%[fFuUdDnNickvm]"), "").replace("%%", "%").trim()
+        val terminalCommand = "exec " + cleanExec
+        val command = """
+            set -e
+            ${displayEnvironment()}
+            if [ '${terminal}' = 'true' ]; then
+                [ -n '${cleanExec}' ] || { echo 'Terminal desktop entry has no Exec command'; exit 2; }
+                command -v xterm >/dev/null 2>&1 || { echo 'xterm is not installed'; exit 127; }
+                nohup env DISPLAY=:0 GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb xterm -title 'MT-Desk Linux terminal' -e /bin/sh -lc ${quote(terminalCommand)} >/tmp/mt-desk-app.log 2>&1 </dev/null &
+            else
+                command -v gtk-launch >/dev/null 2>&1 || { echo 'gtk-launch is not installed'; exit 127; }
+                if command -v dbus-run-session >/dev/null 2>&1; then
+                    nohup dbus-run-session -- env DISPLAY=:0 GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb SDL_VIDEODRIVER=x11 gtk-launch '${safe}' >/tmp/mt-desk-app.log 2>&1 </dev/null &
+                else
+                    nohup env DISPLAY=:0 GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb SDL_VIDEODRIVER=x11 gtk-launch '${safe}' >/tmp/mt-desk-app.log 2>&1 </dev/null &
+                fi
+            fi
+            launch_pid=@@DOLLAR@@!
+            sleep 1
+            if ! kill -0 "@@DOLLAR@@launch_pid" 2>/dev/null; then
+                cat /tmp/mt-desk-app.log 2>/dev/null || true
+                exit 1
+            fi
+            echo "Linux application launch requested: ${safe} (DISPLAY=@@DOLLAR@@DISPLAY)"
+        """.trimIndent()
+        return runCommand(id, command, 45)
+    }
+
+}DISPLAY" GDK_BACKEND=wayland,x11 QT_QPA_PLATFORM='wayland;xcb' gtk-launch '${safe}' >/tmp/mt-desk-wayland-app.log 2>&1 </dev/null &
+                else
+                    nohup env DISPLAY="${'DISPLAY" GDK_BACKEND=wayland,x11 QT_QPA_PLATFORM='wayland;xcb' gtk-launch '${safe}' >/tmp/mt-desk-wayland-app.log 2>&1 </dev/null &
+                fi
+            fi
+            launch_pid=@@DOLLAR@@!
+            sleep 1
+            if ! kill -0 "@@DOLLAR@@launch_pid" 2>/dev/null; then
+                cat /tmp/mt-desk-wayland-app.log 2>/dev/null || true
+                exit 1
+            fi
+            echo "Linux application launch requested through Wayland: ${safe}"
+        """.trimIndent()
+        return runCommand(id, command, 45)
+    }
+
+    fun launchDesktopEntry(id: String, desktopId: String, terminal: Boolean = false, exec: String = ""): Pair<Int, String> {
+        val safe = desktopId.replace(Regex("[^A-Za-z0-9_.-]"), "")
+        if (safe.isBlank()) return Pair(2, "Invalid desktop entry identifier")
+        val cleanExec = exec.replace(Regex("%[fFuUdDnNickvm]"), "").replace("%%", "%").trim()
+        val terminalCommand = "exec " + cleanExec
+        val command = """
+            set -e
+            ${displayEnvironment()}
+            if [ '${terminal}' = 'true' ]; then
+                [ -n '${cleanExec}' ] || { echo 'Terminal desktop entry has no Exec command'; exit 2; }
+                command -v xterm >/dev/null 2>&1 || { echo 'xterm is not installed'; exit 127; }
+                nohup env DISPLAY=:0 GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb xterm -title 'MT-Desk Linux terminal' -e /bin/sh -lc ${quote(terminalCommand)} >/tmp/mt-desk-app.log 2>&1 </dev/null &
+            else
+                command -v gtk-launch >/dev/null 2>&1 || { echo 'gtk-launch is not installed'; exit 127; }
+                if command -v dbus-run-session >/dev/null 2>&1; then
+                    nohup dbus-run-session -- env DISPLAY=:0 GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb SDL_VIDEODRIVER=x11 gtk-launch '${safe}' >/tmp/mt-desk-app.log 2>&1 </dev/null &
+                else
+                    nohup env DISPLAY=:0 GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb SDL_VIDEODRIVER=x11 gtk-launch '${safe}' >/tmp/mt-desk-app.log 2>&1 </dev/null &
+                fi
+            fi
+            launch_pid=@@DOLLAR@@!
+            sleep 1
+            if ! kill -0 "@@DOLLAR@@launch_pid" 2>/dev/null; then
+                cat /tmp/mt-desk-app.log 2>/dev/null || true
+                exit 1
+            fi
+            echo "Linux application launch requested: ${safe} (DISPLAY=@@DOLLAR@@DISPLAY)"
+        """.trimIndent()
+        return runCommand(id, command, 45)
+    }
+
+}DISPLAY" GDK_BACKEND=wayland,x11 QT_QPA_PLATFORM='wayland;xcb' gtk-launch '${safe}' >/tmp/mt-desk-wayland-app.log 2>&1 </dev/null &
+                fi
+            fi
+            launch_pid=${'!
+            sleep 1
+            if ! kill -0 "@@DOLLAR@@launch_pid" 2>/dev/null; then
+                cat /tmp/mt-desk-wayland-app.log 2>/dev/null || true
+                exit 1
+            fi
+            echo "Linux application launch requested through Wayland: ${safe}"
+        """.trimIndent()
+        return runCommand(id, command, 45)
+    }
+
+    fun launchDesktopEntry(id: String, desktopId: String, terminal: Boolean = false, exec: String = ""): Pair<Int, String> {
+        val safe = desktopId.replace(Regex("[^A-Za-z0-9_.-]"), "")
+        if (safe.isBlank()) return Pair(2, "Invalid desktop entry identifier")
+        val cleanExec = exec.replace(Regex("%[fFuUdDnNickvm]"), "").replace("%%", "%").trim()
+        val terminalCommand = "exec " + cleanExec
+        val command = """
+            set -e
+            ${displayEnvironment()}
+            if [ '${terminal}' = 'true' ]; then
+                [ -n '${cleanExec}' ] || { echo 'Terminal desktop entry has no Exec command'; exit 2; }
+                command -v xterm >/dev/null 2>&1 || { echo 'xterm is not installed'; exit 127; }
+                nohup env DISPLAY=:0 GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb xterm -title 'MT-Desk Linux terminal' -e /bin/sh -lc ${quote(terminalCommand)} >/tmp/mt-desk-app.log 2>&1 </dev/null &
+            else
+                command -v gtk-launch >/dev/null 2>&1 || { echo 'gtk-launch is not installed'; exit 127; }
+                if command -v dbus-run-session >/dev/null 2>&1; then
+                    nohup dbus-run-session -- env DISPLAY=:0 GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb SDL_VIDEODRIVER=x11 gtk-launch '${safe}' >/tmp/mt-desk-app.log 2>&1 </dev/null &
+                else
+                    nohup env DISPLAY=:0 GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb SDL_VIDEODRIVER=x11 gtk-launch '${safe}' >/tmp/mt-desk-app.log 2>&1 </dev/null &
+                fi
+            fi
+            launch_pid=@@DOLLAR@@!
+            sleep 1
+            if ! kill -0 "@@DOLLAR@@launch_pid" 2>/dev/null; then
+                cat /tmp/mt-desk-app.log 2>/dev/null || true
+                exit 1
+            fi
+            echo "Linux application launch requested: ${safe} (DISPLAY=@@DOLLAR@@DISPLAY)"
+        """.trimIndent()
+        return runCommand(id, command, 45)
+    }
+
+}!
+            sleep 1
+            if ! kill -0 "${'launch_pid" 2>/dev/null; then
+                cat /tmp/mt-desk-wayland-app.log 2>/dev/null || true
+                exit 1
+            fi
+            echo "Linux application launch requested through Wayland: ${safe}"
+        """.trimIndent()
+        return runCommand(id, command, 45)
+    }
+
+    fun launchDesktopEntry(id: String, desktopId: String, terminal: Boolean = false, exec: String = ""): Pair<Int, String> {
+        val safe = desktopId.replace(Regex("[^A-Za-z0-9_.-]"), "")
+        if (safe.isBlank()) return Pair(2, "Invalid desktop entry identifier")
+        val cleanExec = exec.replace(Regex("%[fFuUdDnNickvm]"), "").replace("%%", "%").trim()
+        val terminalCommand = "exec " + cleanExec
+        val command = """
+            set -e
+            ${displayEnvironment()}
+            if [ '${terminal}' = 'true' ]; then
+                [ -n '${cleanExec}' ] || { echo 'Terminal desktop entry has no Exec command'; exit 2; }
+                command -v xterm >/dev/null 2>&1 || { echo 'xterm is not installed'; exit 127; }
+                nohup env DISPLAY=:0 GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb xterm -title 'MT-Desk Linux terminal' -e /bin/sh -lc ${quote(terminalCommand)} >/tmp/mt-desk-app.log 2>&1 </dev/null &
+            else
+                command -v gtk-launch >/dev/null 2>&1 || { echo 'gtk-launch is not installed'; exit 127; }
+                if command -v dbus-run-session >/dev/null 2>&1; then
+                    nohup dbus-run-session -- env DISPLAY=:0 GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb SDL_VIDEODRIVER=x11 gtk-launch '${safe}' >/tmp/mt-desk-app.log 2>&1 </dev/null &
+                else
+                    nohup env DISPLAY=:0 GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb SDL_VIDEODRIVER=x11 gtk-launch '${safe}' >/tmp/mt-desk-app.log 2>&1 </dev/null &
+                fi
+            fi
+            launch_pid=@@DOLLAR@@!
+            sleep 1
+            if ! kill -0 "@@DOLLAR@@launch_pid" 2>/dev/null; then
+                cat /tmp/mt-desk-app.log 2>/dev/null || true
+                exit 1
+            fi
+            echo "Linux application launch requested: ${safe} (DISPLAY=@@DOLLAR@@DISPLAY)"
+        """.trimIndent()
+        return runCommand(id, command, 45)
+    }
+
+}launch_pid" 2>/dev/null; then
+                cat /tmp/mt-desk-wayland-app.log 2>/dev/null || true
+                exit 1
+            fi
+            echo "Linux application launch requested through Wayland: ${safe}"
+        """.trimIndent()
+        return runCommand(id, command, 45)
+    }
+
+    fun launchDesktopEntry(id: String, desktopId: String, terminal: Boolean = false, exec: String = ""): Pair<Int, String> {
+        val safe = desktopId.replace(Regex("[^A-Za-z0-9_.-]"), "")
+        if (safe.isBlank()) return Pair(2, "Invalid desktop entry identifier")
+        val cleanExec = exec.replace(Regex("%[fFuUdDnNickvm]"), "").replace("%%", "%").trim()
+        val terminalCommand = "exec " + cleanExec
+        val command = """
+            set -e
+            ${displayEnvironment()}
+            if [ '${terminal}' = 'true' ]; then
+                [ -n '${cleanExec}' ] || { echo 'Terminal desktop entry has no Exec command'; exit 2; }
+                command -v xterm >/dev/null 2>&1 || { echo 'xterm is not installed'; exit 127; }
+                nohup env DISPLAY=:0 GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb xterm -title 'MT-Desk Linux terminal' -e /bin/sh -lc ${quote(terminalCommand)} >/tmp/mt-desk-app.log 2>&1 </dev/null &
+            else
+                command -v gtk-launch >/dev/null 2>&1 || { echo 'gtk-launch is not installed'; exit 127; }
+                if command -v dbus-run-session >/dev/null 2>&1; then
+                    nohup dbus-run-session -- env DISPLAY=:0 GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb SDL_VIDEODRIVER=x11 gtk-launch '${safe}' >/tmp/mt-desk-app.log 2>&1 </dev/null &
+                else
+                    nohup env DISPLAY=:0 GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb SDL_VIDEODRIVER=x11 gtk-launch '${safe}' >/tmp/mt-desk-app.log 2>&1 </dev/null &
+                fi
+            fi
+            launch_pid=${'!
+            sleep 1
+            if ! kill -0 "@@DOLLAR@@launch_pid" 2>/dev/null; then
+                cat /tmp/mt-desk-app.log 2>/dev/null || true
+                exit 1
+            fi
+            echo "Linux application launch requested: ${safe} (DISPLAY=@@DOLLAR@@DISPLAY)"
+        """.trimIndent()
+        return runCommand(id, command, 45)
+    }
+
+}!
+            sleep 1
+            if ! kill -0 "${'launch_pid" 2>/dev/null; then
+                cat /tmp/mt-desk-app.log 2>/dev/null || true
+                exit 1
+            fi
+            echo "Linux application launch requested: ${safe} (DISPLAY=@@DOLLAR@@DISPLAY)"
+        """.trimIndent()
+        return runCommand(id, command, 45)
+    }
+
+}launch_pid" 2>/dev/null; then
+                cat /tmp/mt-desk-app.log 2>/dev/null || true
+                exit 1
+            fi
+            echo "Linux application launch requested: ${safe} (DISPLAY=${'DISPLAY)"
+        """.trimIndent()
+        return runCommand(id, command, 45)
+    }
+
+}DISPLAY)"
+        """.trimIndent()
+        return runCommand(id, command, 45)
     }
 
     fun runCommand(
