@@ -1279,13 +1279,13 @@ class GnomeHomeActivity : Activity() {
                 setPadding(dp(10), dp(9), dp(10), dp(9))
                 setOnClickListener { click() }
             }
-            v.addView(label(title, 12, Color.WHITE, true).apply { typeface = Typeface.MONOSPACE })
+            v.addView(label(title, 12, Color.WHITE, true).apply { typeface = Typeface.create(prefs.getString("ui_font_family", "sans-serif"), Typeface.BOLD) })
             if(desc.isNotBlank()) v.addView(label(desc,9,muted).apply { setPadding(0,dp(3),0,0) })
             panel.addView(v,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(7) })
         }
         fun navItem(name:String,open:()->Unit) {
             nav.addView(label("›  $name", 10, cyberAccent, true).apply {
-                typeface = Typeface.MONOSPACE
+                typeface = Typeface.create(prefs.getString("ui_font_family", "sans-serif"), Typeface.BOLD)
                 setPadding(dp(7), dp(11), dp(3), dp(11))
                 setOnClickListener { open() }
             })
