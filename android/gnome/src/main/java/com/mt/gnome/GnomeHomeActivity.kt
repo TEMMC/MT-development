@@ -479,6 +479,12 @@ class GnomeHomeActivity : Activity() {
             val roots = distroIds.joinToString(" ") { "/data/local/mt-os/distros/$it" }
             val script = "set +e; set -f; for R in $roots; do " +
                 "[ -x \"\$R/bin/sh\" ] || continue; D=\$(basename \"\$R\"); " +
+                "mkdir -p \"\$R/usr/local/share/applications\"; " +
+                "for T in xterm xfce4-terminal gnome-terminal kgx kitty alacritty konsole lxterminal mate-terminal tilix; do " +
+                "chroot \"\$R\" /bin/sh -c 'command -v \"\$1\" >/dev/null 2>&1' _ \"\$T\" || continue; " +
+                "case \"\$T\" in xterm) N='XTerm';; xfce4-terminal) N='XFCE Terminal';; gnome-terminal) N='GNOME Terminal';; kgx) N='GNOME Console';; kitty) N='Kitty';; alacritty) N='Alacritty';; konsole) N='Konsole';; lxterminal) N='LXTerminal';; mate-terminal) N='MATE Terminal';; tilix) N='Tilix';; esac; " +
+                "cat > \"\$R/usr/local/share/applications/mt-terminal-\$T.desktop\" <<EOF\n[Desktop Entry]\nType=Application\nName=\$N\nExec=\$T\nIcon=utilities-terminal\nCategories=System;TerminalEmulator;\nTerminal=false\nEOF\n" +
+                "done; " +
                 "LIST=\"\$R/tmp/mt-desk-app-scan.list\"; mkdir -p \"\$R/tmp\"; : > \"\$LIST\"; " +
                 "for P in \"\$R/usr/share/applications\" \"\$R/usr/local/share/applications\" \"\$R/root/.local/share/applications\"; do " +
                 "[ -d \"\$P\" ] || continue; find \"\$P\" -type f -name '*.desktop' 2>/dev/null >> \"\$LIST\"; done; " +
