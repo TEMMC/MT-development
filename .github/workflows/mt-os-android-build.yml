@@ -2,7 +2,7 @@ name: MT-OS and MT-OS Desktop Android builds (small APK + separate Debian rootfs
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/mt-gnome-x11-wayland]
     paths:
       - ".github/workflows/mt-os-android-build.yml"
       - "scripts/prepare-mt-os-rootfs.sh"
