@@ -148,6 +148,9 @@ class GnomeHomeActivity : Activity() {
         if (::clock.isInitialized) updateClock()
         if (::desktop.isInitialized) {
             if (prefs.getBoolean(LinuxDisplayHostActivity.KEY_MINIMIZED, false)) buildDesktop()
+            // Reload the timestamp invalidated by package provisioning in a
+            // Linux display window before deciding whether the cached menu is fresh.
+            lastLinuxScanAt = prefs.getLong("linux_apps_scan_time", 0L)
             refreshLinuxApps()
         }
         if (::resolution.isInitialized) updateResolution()
