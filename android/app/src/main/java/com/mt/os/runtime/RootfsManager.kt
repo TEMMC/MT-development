@@ -201,43 +201,84 @@ class RootfsManager(private val context: Context) {
      * On the first launch, fetch missing Debian runtime dependencies if needed.
      * The bundled MT-Phoc/MT-Phosh executables are deliberately not replaced.
      */
-    fun ensureFirstLaunchDependencies(chrootManager: ChrootManager): Boolean {
+    fun ensureFirstLaunchDependencies(chrootManager: ChrootManager): Boolean = synchronized(dependencyInstallLock) {
         val marker = File(baseDir, "FIRST_LAUNCH_DEPENDENCIES_READY")
         val schema = File(rootfsDir, "usr/share/glib-2.0/schemas/org.gnome.settings-daemon.peripherals.gschema.xml")
         val svgLoader = rootfsDir.walkTopDown().any { it.isFile && it.name == "libpixbufloader-svg.so" }
-        val terminal = File(rootfsDir, "usr/bin/kgx").canExecute()
-        val needRepair = !marker.isFile || !schema.isFile || !svgLoader || !terminal
-        if (!needRepair) return true
+        val requiredExecutables = listOf("kgx", "Xwayland", "openbox", "xfce4-terminal", "thunar")
+        val missingExecutables = requiredExecutables.filterNot { File(rootfsDir, "usr/bin/$it").canExecute() }
+        val needRepair = !marker.isFile || !schema.isFile || !svgLoader || missingExecutables.isNotEmpty()
+        if (!needRepair) return@synchronized true
 
-        Log.i(TAG, "First-launch dependency check: downloading any missing Debian runtime packages")
+        Log.i(TAG, "Repairing Debian desktop dependencies under a serialized apt transaction")
         val result = chrootManager.execChroot(
             """
                 set -e
                 export DEBIAN_FRONTEND=noninteractive
-                apt-get update
-                apt-get install -y --no-install-recommends \
+                export APT_LISTCHANGES_FRONTEND=none
+
+                # Never delete apt/dpkg lock files. Wait for another package
+                # operation and retry only lock-contention failures.
+                run_apt() {
+                    attempt=1
+                    while [ "$attempt" -le 20 ]; do
+                        if apt-get -o DPkg::Lock::Timeout=300 -o APT::Get::Lock::Timeout=300 "$@" > /tmp/mtos-apt.log 2>&1; then
+                            cat /tmp/mtos-apt.log
+                            return 0
+                        fi
+                        code=$?
+                        if grep -Eqi 'Could not get lock|Unable to lock' /tmp/mtos-apt.log; then
+                            echo "MT-Desk: apt is busy (attempt $attempt/20); waiting..."
+                            cat /tmp/mtos-apt.log
+                            sleep 3
+                            attempt=$((attempt + 1))
+                        else
+                            cat /tmp/mtos-apt.log
+                            return "$code"
+                        fi
+                    done
+                    echo "MT-Desk: timed out waiting for the Debian package manager"
+                    return 75
+                }
+
+                run_apt update
+                run_apt install -y --no-install-recommends \
                     dbus dbus-x11 gnome-settings-daemon gsettings-desktop-schemas \
                     librsvg2-common libgdk-pixbuf2.0-bin libglib2.0-bin \
                     gnome-console adwaita-icon-theme hicolor-icon-theme \
-                    xwayland squeekboard pipewire pipewire-pulse wireplumber feedbackd
+                    xwayland openbox tint2 xfce4-terminal thunar xterm \
+                    desktop-file-utils squeekboard pipewire pipewire-pulse wireplumber feedbackd
+
                 glib-compile-schemas /usr/share/glib-2.0/schemas
                 SVG_LOADER="$(find /usr/lib -type f -name libpixbufloader-svg.so -print -quit)"
-                test -n "${'$'}SVG_LOADER"
+                test -n "$SVG_LOADER"
                 GDK_QUERY="$(find /usr -type f -name gdk-pixbuf-query-loaders -perm /111 -print -quit)"
-                if [ -n "${'$'}GDK_QUERY" ]; then
-                    "${'$'}GDK_QUERY" > "$(dirname "${'$'}GDK_QUERY")/2.10.0/loaders.cache"
+                if [ -n "$GDK_QUERY" ]; then
+                    "$GDK_QUERY" > "$(dirname "$GDK_QUERY")/2.10.0/loaders.cache"
                 fi
+                for app_dir in /usr/share/applications /usr/local/share/applications /root/.local/share/applications; do
+                    if [ -d "$app_dir" ] && command -v update-desktop-database >/dev/null 2>&1; then
+                        update-desktop-database "$app_dir" || true
+                    fi
+                done
+                gtk-update-icon-cache -f -t /usr/share/icons/hicolor 2>/dev/null || true
+                gtk-update-icon-cache -f -t /usr/share/icons/Adwaita 2>/dev/null || true
                 test -s /usr/share/glib-2.0/schemas/org.gnome.settings-daemon.peripherals.gschema.xml
                 test -x /usr/bin/kgx
+                test -x /usr/bin/Xwayland
+                test -x /usr/bin/openbox
+                test -x /usr/bin/xfce4-terminal
+                test -x /usr/bin/thunar
             """.trimIndent()
         )
         if (result == 0) {
             marker.writeText("ready")
-            Log.i(TAG, "First-launch dependencies are ready")
-            return true
+            Log.i(TAG, "Debian graphics, Xwayland, terminal and GUI application packages are ready")
+            true
+        } else {
+            Log.e(TAG, "Debian desktop dependency repair failed (exit $result)")
+            false
         }
-        Log.e(TAG, "First-launch dependency download/install failed (exit $result)")
-        return false
     }
 
     /** Validate Phosh runtime files after first-launch dependency repair. */
