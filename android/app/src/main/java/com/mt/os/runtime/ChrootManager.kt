@@ -1358,13 +1358,12 @@ SSHEOF
                 echo "MT-OS: Bridge client started"
             fi
             
-            # Refresh desktop-entry and icon caches before Phosh scans its app grid.
-            # This makes installed GTK/Qt/X11 apps visible after package installation.
-            for app_dir in /usr/share/applications /usr/local/share/applications /root/.local/share/applications; do
-                if [ -d "${'
-                    update-desktop-database "${'
-                fi
-            done
+            # Refresh application metadata so Phosh's app grid sees installed packages.
+            if command -v update-desktop-database >/dev/null 2>&1; then
+                [ -d /usr/share/applications ] && update-desktop-database /usr/share/applications || true
+                [ -d /usr/local/share/applications ] && update-desktop-database /usr/local/share/applications || true
+                [ -d /root/.local/share/applications ] && update-desktop-database /root/.local/share/applications || true
+            fi
             gtk-update-icon-cache -f -t /usr/share/icons/hicolor 2>/dev/null || true
 
             # Clean up any lingering Wayland sockets and loops
