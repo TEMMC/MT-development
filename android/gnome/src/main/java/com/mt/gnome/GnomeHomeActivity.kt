@@ -672,13 +672,22 @@ class GnomeHomeActivity : Activity() {
     private fun showApplicationDrawer() {
         var entries = applicationMenuEntries()
         if (entries.isEmpty()) {
-            AlertDialog.Builder(this).setTitle("Applications")
-                .setMessage(linuxScanSummary.ifBlank {
-                    "No applications are currently visible. Turn Android apps or Linux apps on in Settings → Applications."
-                })
-                .setPositiveButton("Refresh") { _, _ -> refreshLinuxApps() }
-                .setNeutralButton("Settings") { _, _ -> showAppearance() }
-                .setNegativeButton("Close", null).show()
+            if (linuxScanRunning && prefs.getBoolean("show_linux_apps", true)) {
+                pendingApplicationDrawer = true
+                AlertDialog.Builder(this).setTitle("Loading Linux applications")
+                    .setMessage("MT-Desk is checking installed desktop launchers and terminal emulators. The application menu will open automatically when the scan finishes.")
+                    .setNegativeButton("Close") { _, _ -> pendingApplicationDrawer = false }
+                    .setOnCancelListener { pendingApplicationDrawer = false }
+                    .show()
+            } else {
+                AlertDialog.Builder(this).setTitle("Applications")
+                    .setMessage(linuxScanSummary.ifBlank {
+                        "No applications are currently visible. Turn Android apps or Linux apps on in Settings → Applications."
+                    })
+                    .setPositiveButton("Refresh") { _, _ -> refreshLinuxApps(force = true) }
+                    .setNeutralButton("Settings") { _, _ -> showAppearance() }
+                    .setNegativeButton("Close", null).show()
+            }
             return
         }
         val dialog = Dialog(this)
