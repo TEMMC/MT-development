@@ -220,10 +220,44 @@ class RootfsManager(private val context: Context) {
 
                 # Never delete apt/dpkg lock files. Wait for another package
                 # operation and retry only lock-contention failures.
-                run_apt() {
+                run_apt_update() {
                     attempt=1
                     while [ "${'$'}attempt" -le 20 ]; do
-                        if apt-get -o DPkg::Lock::Timeout=300 -o APT::Get::Lock::Timeout=300 "${'
+                        if apt-get -o DPkg::Lock::Timeout=300 -o APT::Get::Lock::Timeout=300 update > /tmp/mtos-apt.log 2>&1; then
+                            cat /tmp/mtos-apt.log
+                            return 0
+                        else
+                            code=$?
+                        fi
+                        if grep -Eqi 'Could not get lock|Unable to lock' /tmp/mtos-apt.log; then
+                            echo "MT-Desk: apt is busy (attempt ${'$'}attempt/20); waiting..."
+                            cat /tmp/mtos-apt.log
+                            sleep 3
+                            attempt=$((attempt + 1))
+                        else
+                            cat /tmp/mtos-apt.log
+                            return "${'$'}code"
+                        fi
+                    done
+                    echo "MT-Desk: timed out waiting for the Debian package manager"
+                    return 75
+                }
+                run_apt_install() {
+                    attempt=1
+                    while [ "${'$'}attempt" -le 20 ]; do
+                        if apt-get -o DPkg::Lock::Timeout=300 -o APT::Get::Lock::Timeout=300 install -y --no-install-recommends \
+                            dbus dbus-x11 gnome-settings-daemon gsettings-desktop-schemas \
+                            librsvg2-common libgdk-pixbuf2.0-bin libglib2.0-bin \
+                            gnome-console adwaita-icon-theme hicolor-icon-theme \
+                            xwayland openbox tint2 xfce4-terminal thunar xterm \
+                            desktop-file-utils squeekboard pipewire pipewire-pulse wireplumber feedbackd \
+                            > /tmp/mtos-apt.log 2>&1; then
+                            cat /tmp/mtos-apt.log
+                            return 0
+                        else
+                            code=$?
+                        fi
+                        if grep -Eqi 'Could not get lock|Unable to lock' /tmp/mtos-apt.log; then
                             echo "MT-Desk: apt is busy (attempt ${'$'}attempt/20); waiting..."
                             cat /tmp/mtos-apt.log
                             sleep 3
@@ -237,14 +271,8 @@ class RootfsManager(private val context: Context) {
                     return 75
                 }
 
-                run_apt update
-                run_apt install -y --no-install-recommends \
-                    dbus dbus-x11 gnome-settings-daemon gsettings-desktop-schemas \
-                    librsvg2-common libgdk-pixbuf2.0-bin libglib2.0-bin \
-                    gnome-console adwaita-icon-theme hicolor-icon-theme \
-                    xwayland openbox tint2 xfce4-terminal thunar xterm \
-                    desktop-file-utils squeekboard pipewire pipewire-pulse wireplumber feedbackd
-
+                run_apt_update
+                run_apt_install
                 glib-compile-schemas /usr/share/glib-2.0/schemas
                 SVG_LOADER="$(find /usr/lib -type f -name libpixbufloader-svg.so -print -quit)"
                 test -n "${'$'}SVG_LOADER"
