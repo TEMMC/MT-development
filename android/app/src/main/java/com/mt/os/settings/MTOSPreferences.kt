@@ -9,27 +9,6 @@ object MTOSPreferences {
     private const val HIDE_SYSTEM_BARS = "hide_system_bars"
     private const val SHOW_ANDROID_APPS = "show_android_apps"
     private const val OPERATING_MODE = "operating_mode"
-    private const val FONT_FAMILY = "font_family"
-
-    val FONT_FAMILIES = linkedMapOf(
-        "System default" to "sans",
-        "Modern sans" to "sans-serif",
-        "Clean sans" to "sans-serif-medium",
-        "Serif" to "serif",
-        "Monospace" to "monospace",
-        "Rounded" to "sans-serif-rounded"
-    )
-
-    fun fontFamily(context: Context): String =
-        context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-            .getString(FONT_FAMILY, "sans-serif") ?: "sans-serif"
-
-    fun setFontFamily(context: Context, family: String) {
-        val allowed = FONT_FAMILIES.values.toSet()
-        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
-            .putString(FONT_FAMILY, family.takeIf { it in allowed } ?: "sans-serif")
-            .apply()
-    }
 
     fun hideSystemBars(context: Context): Boolean =
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
