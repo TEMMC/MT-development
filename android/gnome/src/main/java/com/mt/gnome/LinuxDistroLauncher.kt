@@ -70,31 +70,499 @@ internal object LinuxDistroLauncher {
             if $check; then
                 echo 'Linux graphics dependencies are already installed.'
             else
-                # Serialize package operations across MT-Desk activities and app launches.
-                mkdir -p /run
+                # Use the distro's persistent filesystem, not /run (each command
+                # gets a private mount namespace and a private /run tmpfs).
+                mkdir -p /var/lib
                 LOCK=/var/lib/mt-desk-package-manager.lock
                 n=0
-                while ! mkdir "${'$'}LOCK" 2>/dev/null; do
-                    owner=${'$'}(cat "${'$'}LOCK/pid" 2>/dev/null || true)
-                    if [ -n "${'
-                    n=${'$'}((n + 1))
-                    if [ "${'$'}n" -ge 300 ]; then echo 'Another MT-Desk package operation still owns the package lock after 300 seconds.'; exit 75; fi
+                while ! mkdir "${'LOCK" 2>/dev/null; do
+                    owner=@D@(cat "@D@LOCK/pid" 2>/dev/null || true)
+                    if [ -n "@D@owner" ] && ! kill -0 "@D@owner" 2>/dev/null; then
+                        rm -f "@D@LOCK/pid"
+                        rmdir "@D@LOCK" 2>/dev/null || true
+                        continue
+                    fi
+                    n=@D@((n + 1))
+                    if [ "@D@n" -ge 600 ]; then
+                        echo 'Another MT-Desk package operation still owns the lock after 600 seconds.'
+                        exit 75
+                    fi
                     sleep 1
                 done
-                echo ${'$'}${'$'} > "${'$'}LOCK/pid"
-                trap 'rm -rf "${'$'}LOCK"' EXIT HUP INT TERM
-                # Wait for package operations left running by an older build.
+                echo @D@@D@ > "@D@LOCK/pid"
+                trap 'rm -f "@D@LOCK/pid"; rmdir "@D@LOCK" 2>/dev/null || true' EXIT HUP INT TERM
+
+                # Also wait for apt/dpkg processes started by older builds or
+                # external package managers. Never kill them or remove apt locks.
                 n=0
                 while :; do
                     busy=0
                     for proc in /proc/[0-9]*/comm; do
-                        [ -r "${'$'}proc" ] || continue
-                        name=${'$'}(cat "${'$'}proc" 2>/dev/null || true)
-                        case "${'
+                        [ -r "@D@proc" ] || continue
+                        name=@D@(cat "@D@proc" 2>/dev/null || true)
+                        case "@D@name" in apt|apt-get|dpkg|unattended-upgr|packagekitd) busy=1 ;; esac
                     done
-                    [ "${'$'}busy" -eq 1 ] || break
-                    n=${'$'}((n + 1))
-                    if [ "${'$'}n" -ge 300 ]; then echo 'An existing apt/dpkg process is still running; MT-Desk will not interrupt it.'; exit 75; fi
+                    [ "@D@busy" -eq 1 ] || break
+                    n=@D@((n + 1))
+                    if [ "@D@n" -ge 600 ]; then
+                        echo 'An existing apt/dpkg process is still running; MT-Desk will not interrupt it.'
+                        exit 75
+                    fi
+                    sleep 1
+                done
+}LOCK" 2>/dev/null; do
+                    owner=${'(cat "@D@LOCK/pid" 2>/dev/null || true)
+                    if [ -n "@D@owner" ] && ! kill -0 "@D@owner" 2>/dev/null; then
+                        rm -f "@D@LOCK/pid"
+                        rmdir "@D@LOCK" 2>/dev/null || true
+                        continue
+                    fi
+                    n=@D@((n + 1))
+                    if [ "@D@n" -ge 600 ]; then
+                        echo 'Another MT-Desk package operation still owns the lock after 600 seconds.'
+                        exit 75
+                    fi
+                    sleep 1
+                done
+                echo @D@@D@ > "@D@LOCK/pid"
+                trap 'rm -f "@D@LOCK/pid"; rmdir "@D@LOCK" 2>/dev/null || true' EXIT HUP INT TERM
+
+                # Also wait for apt/dpkg processes started by older builds or
+                # external package managers. Never kill them or remove apt locks.
+                n=0
+                while :; do
+                    busy=0
+                    for proc in /proc/[0-9]*/comm; do
+                        [ -r "@D@proc" ] || continue
+                        name=@D@(cat "@D@proc" 2>/dev/null || true)
+                        case "@D@name" in apt|apt-get|dpkg|unattended-upgr|packagekitd) busy=1 ;; esac
+                    done
+                    [ "@D@busy" -eq 1 ] || break
+                    n=@D@((n + 1))
+                    if [ "@D@n" -ge 600 ]; then
+                        echo 'An existing apt/dpkg process is still running; MT-Desk will not interrupt it.'
+                        exit 75
+                    fi
+                    sleep 1
+                done
+}(cat "${'LOCK/pid" 2>/dev/null || true)
+                    if [ -n "@D@owner" ] && ! kill -0 "@D@owner" 2>/dev/null; then
+                        rm -f "@D@LOCK/pid"
+                        rmdir "@D@LOCK" 2>/dev/null || true
+                        continue
+                    fi
+                    n=@D@((n + 1))
+                    if [ "@D@n" -ge 600 ]; then
+                        echo 'Another MT-Desk package operation still owns the lock after 600 seconds.'
+                        exit 75
+                    fi
+                    sleep 1
+                done
+                echo @D@@D@ > "@D@LOCK/pid"
+                trap 'rm -f "@D@LOCK/pid"; rmdir "@D@LOCK" 2>/dev/null || true' EXIT HUP INT TERM
+
+                # Also wait for apt/dpkg processes started by older builds or
+                # external package managers. Never kill them or remove apt locks.
+                n=0
+                while :; do
+                    busy=0
+                    for proc in /proc/[0-9]*/comm; do
+                        [ -r "@D@proc" ] || continue
+                        name=@D@(cat "@D@proc" 2>/dev/null || true)
+                        case "@D@name" in apt|apt-get|dpkg|unattended-upgr|packagekitd) busy=1 ;; esac
+                    done
+                    [ "@D@busy" -eq 1 ] || break
+                    n=@D@((n + 1))
+                    if [ "@D@n" -ge 600 ]; then
+                        echo 'An existing apt/dpkg process is still running; MT-Desk will not interrupt it.'
+                        exit 75
+                    fi
+                    sleep 1
+                done
+}LOCK/pid" 2>/dev/null || true)
+                    if [ -n "${'owner" ] && ! kill -0 "@D@owner" 2>/dev/null; then
+                        rm -f "@D@LOCK/pid"
+                        rmdir "@D@LOCK" 2>/dev/null || true
+                        continue
+                    fi
+                    n=@D@((n + 1))
+                    if [ "@D@n" -ge 600 ]; then
+                        echo 'Another MT-Desk package operation still owns the lock after 600 seconds.'
+                        exit 75
+                    fi
+                    sleep 1
+                done
+                echo @D@@D@ > "@D@LOCK/pid"
+                trap 'rm -f "@D@LOCK/pid"; rmdir "@D@LOCK" 2>/dev/null || true' EXIT HUP INT TERM
+
+                # Also wait for apt/dpkg processes started by older builds or
+                # external package managers. Never kill them or remove apt locks.
+                n=0
+                while :; do
+                    busy=0
+                    for proc in /proc/[0-9]*/comm; do
+                        [ -r "@D@proc" ] || continue
+                        name=@D@(cat "@D@proc" 2>/dev/null || true)
+                        case "@D@name" in apt|apt-get|dpkg|unattended-upgr|packagekitd) busy=1 ;; esac
+                    done
+                    [ "@D@busy" -eq 1 ] || break
+                    n=@D@((n + 1))
+                    if [ "@D@n" -ge 600 ]; then
+                        echo 'An existing apt/dpkg process is still running; MT-Desk will not interrupt it.'
+                        exit 75
+                    fi
+                    sleep 1
+                done
+}owner" ] && ! kill -0 "${'owner" 2>/dev/null; then
+                        rm -f "@D@LOCK/pid"
+                        rmdir "@D@LOCK" 2>/dev/null || true
+                        continue
+                    fi
+                    n=@D@((n + 1))
+                    if [ "@D@n" -ge 600 ]; then
+                        echo 'Another MT-Desk package operation still owns the lock after 600 seconds.'
+                        exit 75
+                    fi
+                    sleep 1
+                done
+                echo @D@@D@ > "@D@LOCK/pid"
+                trap 'rm -f "@D@LOCK/pid"; rmdir "@D@LOCK" 2>/dev/null || true' EXIT HUP INT TERM
+
+                # Also wait for apt/dpkg processes started by older builds or
+                # external package managers. Never kill them or remove apt locks.
+                n=0
+                while :; do
+                    busy=0
+                    for proc in /proc/[0-9]*/comm; do
+                        [ -r "@D@proc" ] || continue
+                        name=@D@(cat "@D@proc" 2>/dev/null || true)
+                        case "@D@name" in apt|apt-get|dpkg|unattended-upgr|packagekitd) busy=1 ;; esac
+                    done
+                    [ "@D@busy" -eq 1 ] || break
+                    n=@D@((n + 1))
+                    if [ "@D@n" -ge 600 ]; then
+                        echo 'An existing apt/dpkg process is still running; MT-Desk will not interrupt it.'
+                        exit 75
+                    fi
+                    sleep 1
+                done
+}owner" 2>/dev/null; then
+                        rm -f "${'LOCK/pid"
+                        rmdir "@D@LOCK" 2>/dev/null || true
+                        continue
+                    fi
+                    n=@D@((n + 1))
+                    if [ "@D@n" -ge 600 ]; then
+                        echo 'Another MT-Desk package operation still owns the lock after 600 seconds.'
+                        exit 75
+                    fi
+                    sleep 1
+                done
+                echo @D@@D@ > "@D@LOCK/pid"
+                trap 'rm -f "@D@LOCK/pid"; rmdir "@D@LOCK" 2>/dev/null || true' EXIT HUP INT TERM
+
+                # Also wait for apt/dpkg processes started by older builds or
+                # external package managers. Never kill them or remove apt locks.
+                n=0
+                while :; do
+                    busy=0
+                    for proc in /proc/[0-9]*/comm; do
+                        [ -r "@D@proc" ] || continue
+                        name=@D@(cat "@D@proc" 2>/dev/null || true)
+                        case "@D@name" in apt|apt-get|dpkg|unattended-upgr|packagekitd) busy=1 ;; esac
+                    done
+                    [ "@D@busy" -eq 1 ] || break
+                    n=@D@((n + 1))
+                    if [ "@D@n" -ge 600 ]; then
+                        echo 'An existing apt/dpkg process is still running; MT-Desk will not interrupt it.'
+                        exit 75
+                    fi
+                    sleep 1
+                done
+}LOCK/pid"
+                        rmdir "${'LOCK" 2>/dev/null || true
+                        continue
+                    fi
+                    n=@D@((n + 1))
+                    if [ "@D@n" -ge 600 ]; then
+                        echo 'Another MT-Desk package operation still owns the lock after 600 seconds.'
+                        exit 75
+                    fi
+                    sleep 1
+                done
+                echo @D@@D@ > "@D@LOCK/pid"
+                trap 'rm -f "@D@LOCK/pid"; rmdir "@D@LOCK" 2>/dev/null || true' EXIT HUP INT TERM
+
+                # Also wait for apt/dpkg processes started by older builds or
+                # external package managers. Never kill them or remove apt locks.
+                n=0
+                while :; do
+                    busy=0
+                    for proc in /proc/[0-9]*/comm; do
+                        [ -r "@D@proc" ] || continue
+                        name=@D@(cat "@D@proc" 2>/dev/null || true)
+                        case "@D@name" in apt|apt-get|dpkg|unattended-upgr|packagekitd) busy=1 ;; esac
+                    done
+                    [ "@D@busy" -eq 1 ] || break
+                    n=@D@((n + 1))
+                    if [ "@D@n" -ge 600 ]; then
+                        echo 'An existing apt/dpkg process is still running; MT-Desk will not interrupt it.'
+                        exit 75
+                    fi
+                    sleep 1
+                done
+}LOCK" 2>/dev/null || true
+                        continue
+                    fi
+                    n=${'((n + 1))
+                    if [ "@D@n" -ge 600 ]; then
+                        echo 'Another MT-Desk package operation still owns the lock after 600 seconds.'
+                        exit 75
+                    fi
+                    sleep 1
+                done
+                echo @D@@D@ > "@D@LOCK/pid"
+                trap 'rm -f "@D@LOCK/pid"; rmdir "@D@LOCK" 2>/dev/null || true' EXIT HUP INT TERM
+
+                # Also wait for apt/dpkg processes started by older builds or
+                # external package managers. Never kill them or remove apt locks.
+                n=0
+                while :; do
+                    busy=0
+                    for proc in /proc/[0-9]*/comm; do
+                        [ -r "@D@proc" ] || continue
+                        name=@D@(cat "@D@proc" 2>/dev/null || true)
+                        case "@D@name" in apt|apt-get|dpkg|unattended-upgr|packagekitd) busy=1 ;; esac
+                    done
+                    [ "@D@busy" -eq 1 ] || break
+                    n=@D@((n + 1))
+                    if [ "@D@n" -ge 600 ]; then
+                        echo 'An existing apt/dpkg process is still running; MT-Desk will not interrupt it.'
+                        exit 75
+                    fi
+                    sleep 1
+                done
+}((n + 1))
+                    if [ "${'n" -ge 600 ]; then
+                        echo 'Another MT-Desk package operation still owns the lock after 600 seconds.'
+                        exit 75
+                    fi
+                    sleep 1
+                done
+                echo @D@@D@ > "@D@LOCK/pid"
+                trap 'rm -f "@D@LOCK/pid"; rmdir "@D@LOCK" 2>/dev/null || true' EXIT HUP INT TERM
+
+                # Also wait for apt/dpkg processes started by older builds or
+                # external package managers. Never kill them or remove apt locks.
+                n=0
+                while :; do
+                    busy=0
+                    for proc in /proc/[0-9]*/comm; do
+                        [ -r "@D@proc" ] || continue
+                        name=@D@(cat "@D@proc" 2>/dev/null || true)
+                        case "@D@name" in apt|apt-get|dpkg|unattended-upgr|packagekitd) busy=1 ;; esac
+                    done
+                    [ "@D@busy" -eq 1 ] || break
+                    n=@D@((n + 1))
+                    if [ "@D@n" -ge 600 ]; then
+                        echo 'An existing apt/dpkg process is still running; MT-Desk will not interrupt it.'
+                        exit 75
+                    fi
+                    sleep 1
+                done
+}n" -ge 600 ]; then
+                        echo 'Another MT-Desk package operation still owns the lock after 600 seconds.'
+                        exit 75
+                    fi
+                    sleep 1
+                done
+                echo ${'@D@ > "@D@LOCK/pid"
+                trap 'rm -f "@D@LOCK/pid"; rmdir "@D@LOCK" 2>/dev/null || true' EXIT HUP INT TERM
+
+                # Also wait for apt/dpkg processes started by older builds or
+                # external package managers. Never kill them or remove apt locks.
+                n=0
+                while :; do
+                    busy=0
+                    for proc in /proc/[0-9]*/comm; do
+                        [ -r "@D@proc" ] || continue
+                        name=@D@(cat "@D@proc" 2>/dev/null || true)
+                        case "@D@name" in apt|apt-get|dpkg|unattended-upgr|packagekitd) busy=1 ;; esac
+                    done
+                    [ "@D@busy" -eq 1 ] || break
+                    n=@D@((n + 1))
+                    if [ "@D@n" -ge 600 ]; then
+                        echo 'An existing apt/dpkg process is still running; MT-Desk will not interrupt it.'
+                        exit 75
+                    fi
+                    sleep 1
+                done
+}${' > "@D@LOCK/pid"
+                trap 'rm -f "@D@LOCK/pid"; rmdir "@D@LOCK" 2>/dev/null || true' EXIT HUP INT TERM
+
+                # Also wait for apt/dpkg processes started by older builds or
+                # external package managers. Never kill them or remove apt locks.
+                n=0
+                while :; do
+                    busy=0
+                    for proc in /proc/[0-9]*/comm; do
+                        [ -r "@D@proc" ] || continue
+                        name=@D@(cat "@D@proc" 2>/dev/null || true)
+                        case "@D@name" in apt|apt-get|dpkg|unattended-upgr|packagekitd) busy=1 ;; esac
+                    done
+                    [ "@D@busy" -eq 1 ] || break
+                    n=@D@((n + 1))
+                    if [ "@D@n" -ge 600 ]; then
+                        echo 'An existing apt/dpkg process is still running; MT-Desk will not interrupt it.'
+                        exit 75
+                    fi
+                    sleep 1
+                done
+} > "${'LOCK/pid"
+                trap 'rm -f "@D@LOCK/pid"; rmdir "@D@LOCK" 2>/dev/null || true' EXIT HUP INT TERM
+
+                # Also wait for apt/dpkg processes started by older builds or
+                # external package managers. Never kill them or remove apt locks.
+                n=0
+                while :; do
+                    busy=0
+                    for proc in /proc/[0-9]*/comm; do
+                        [ -r "@D@proc" ] || continue
+                        name=@D@(cat "@D@proc" 2>/dev/null || true)
+                        case "@D@name" in apt|apt-get|dpkg|unattended-upgr|packagekitd) busy=1 ;; esac
+                    done
+                    [ "@D@busy" -eq 1 ] || break
+                    n=@D@((n + 1))
+                    if [ "@D@n" -ge 600 ]; then
+                        echo 'An existing apt/dpkg process is still running; MT-Desk will not interrupt it.'
+                        exit 75
+                    fi
+                    sleep 1
+                done
+}LOCK/pid"
+                trap 'rm -f "${'LOCK/pid"; rmdir "@D@LOCK" 2>/dev/null || true' EXIT HUP INT TERM
+
+                # Also wait for apt/dpkg processes started by older builds or
+                # external package managers. Never kill them or remove apt locks.
+                n=0
+                while :; do
+                    busy=0
+                    for proc in /proc/[0-9]*/comm; do
+                        [ -r "@D@proc" ] || continue
+                        name=@D@(cat "@D@proc" 2>/dev/null || true)
+                        case "@D@name" in apt|apt-get|dpkg|unattended-upgr|packagekitd) busy=1 ;; esac
+                    done
+                    [ "@D@busy" -eq 1 ] || break
+                    n=@D@((n + 1))
+                    if [ "@D@n" -ge 600 ]; then
+                        echo 'An existing apt/dpkg process is still running; MT-Desk will not interrupt it.'
+                        exit 75
+                    fi
+                    sleep 1
+                done
+}LOCK/pid"; rmdir "${'LOCK" 2>/dev/null || true' EXIT HUP INT TERM
+
+                # Also wait for apt/dpkg processes started by older builds or
+                # external package managers. Never kill them or remove apt locks.
+                n=0
+                while :; do
+                    busy=0
+                    for proc in /proc/[0-9]*/comm; do
+                        [ -r "@D@proc" ] || continue
+                        name=@D@(cat "@D@proc" 2>/dev/null || true)
+                        case "@D@name" in apt|apt-get|dpkg|unattended-upgr|packagekitd) busy=1 ;; esac
+                    done
+                    [ "@D@busy" -eq 1 ] || break
+                    n=@D@((n + 1))
+                    if [ "@D@n" -ge 600 ]; then
+                        echo 'An existing apt/dpkg process is still running; MT-Desk will not interrupt it.'
+                        exit 75
+                    fi
+                    sleep 1
+                done
+}LOCK" 2>/dev/null || true' EXIT HUP INT TERM
+
+                # Also wait for apt/dpkg processes started by older builds or
+                # external package managers. Never kill them or remove apt locks.
+                n=0
+                while :; do
+                    busy=0
+                    for proc in /proc/[0-9]*/comm; do
+                        [ -r "${'proc" ] || continue
+                        name=@D@(cat "@D@proc" 2>/dev/null || true)
+                        case "@D@name" in apt|apt-get|dpkg|unattended-upgr|packagekitd) busy=1 ;; esac
+                    done
+                    [ "@D@busy" -eq 1 ] || break
+                    n=@D@((n + 1))
+                    if [ "@D@n" -ge 600 ]; then
+                        echo 'An existing apt/dpkg process is still running; MT-Desk will not interrupt it.'
+                        exit 75
+                    fi
+                    sleep 1
+                done
+}proc" ] || continue
+                        name=${'(cat "@D@proc" 2>/dev/null || true)
+                        case "@D@name" in apt|apt-get|dpkg|unattended-upgr|packagekitd) busy=1 ;; esac
+                    done
+                    [ "@D@busy" -eq 1 ] || break
+                    n=@D@((n + 1))
+                    if [ "@D@n" -ge 600 ]; then
+                        echo 'An existing apt/dpkg process is still running; MT-Desk will not interrupt it.'
+                        exit 75
+                    fi
+                    sleep 1
+                done
+}(cat "${'proc" 2>/dev/null || true)
+                        case "@D@name" in apt|apt-get|dpkg|unattended-upgr|packagekitd) busy=1 ;; esac
+                    done
+                    [ "@D@busy" -eq 1 ] || break
+                    n=@D@((n + 1))
+                    if [ "@D@n" -ge 600 ]; then
+                        echo 'An existing apt/dpkg process is still running; MT-Desk will not interrupt it.'
+                        exit 75
+                    fi
+                    sleep 1
+                done
+}proc" 2>/dev/null || true)
+                        case "${'name" in apt|apt-get|dpkg|unattended-upgr|packagekitd) busy=1 ;; esac
+                    done
+                    [ "@D@busy" -eq 1 ] || break
+                    n=@D@((n + 1))
+                    if [ "@D@n" -ge 600 ]; then
+                        echo 'An existing apt/dpkg process is still running; MT-Desk will not interrupt it.'
+                        exit 75
+                    fi
+                    sleep 1
+                done
+}name" in apt|apt-get|dpkg|unattended-upgr|packagekitd) busy=1 ;; esac
+                    done
+                    [ "${'busy" -eq 1 ] || break
+                    n=@D@((n + 1))
+                    if [ "@D@n" -ge 600 ]; then
+                        echo 'An existing apt/dpkg process is still running; MT-Desk will not interrupt it.'
+                        exit 75
+                    fi
+                    sleep 1
+                done
+}busy" -eq 1 ] || break
+                    n=${'((n + 1))
+                    if [ "@D@n" -ge 600 ]; then
+                        echo 'An existing apt/dpkg process is still running; MT-Desk will not interrupt it.'
+                        exit 75
+                    fi
+                    sleep 1
+                done
+}((n + 1))
+                    if [ "${'n" -ge 600 ]; then
+                        echo 'An existing apt/dpkg process is still running; MT-Desk will not interrupt it.'
+                        exit 75
+                    fi
+                    sleep 1
+                done
+}n" -ge 600 ]; then
+                        echo 'An existing apt/dpkg process is still running; MT-Desk will not interrupt it.'
+                        exit 75
+                    fi
                     sleep 1
                 done
                 if $check; then
