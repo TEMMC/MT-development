@@ -43,6 +43,8 @@ import android.widget.Toast
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import org.json.JSONArray
+import org.json.JSONObject
 
 class GnomeHomeActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("mt_gnome", MODE_PRIVATE) }
@@ -111,6 +113,8 @@ class GnomeHomeActivity : Activity() {
         enterDesktopMode()
         buildDesktop()
         loadApps()
+        linuxApps = loadCachedLinuxApps()
+        lastLinuxScanAt = prefs.getLong("linux_apps_scan_time", 0L)
         refreshLinuxApps()
         updateRootStatus()
         showFirstRunSetupIfNeeded()
@@ -439,6 +443,31 @@ class GnomeHomeActivity : Activity() {
         })
     }
 
+    private fun loadCachedLinuxApps(): List<LinuxDesktopApp> {
+        val raw = prefs.getString("linux_apps_cache_json", null) ?: return emptyList()
+        return try {
+            val array = JSONArray(raw)
+            (0 until array.length()).mapNotNull { index ->
+                val item = array.optJSONObject(index) ?: return@mapNotNull null
+                val distro = item.optString("distro")
+                val name = item.optString("name")
+                val desktopId = item.optString("desktopId")
+                val exec = item.optString("exec")
+                if (distro.isBlank() || name.isBlank() || desktopId.isBlank() || exec.isBlank()) return@mapNotNull null
+                LinuxDesktopApp(distro, name, desktopId, exec, item.optString("categories"), null, item.optBoolean("terminal", false))
+            }.distinctBy { it.distro + ":" + it.desktopId }.sortedBy { it.name.lowercase(Locale.ROOT) }
+        } catch (_: Exception) { emptyList() }
+    }
+
+    private fun saveCachedLinuxApps(items: List<LinuxDesktopApp>, scannedAt: Long) {
+        val array = JSONArray()
+        items.forEach { app -> array.put(JSONObject().apply {
+            put("distro", app.distro); put("name", app.name); put("desktopId", app.desktopId)
+            put("exec", app.exec); put("categories", app.categories); put("terminal", app.terminal)
+        }) }
+        prefs.edit().putString("linux_apps_cache_json", array.toString())
+            .putLong("linux_apps_scan_time", scannedAt).apply()
+    }
     private fun refreshLinuxApps(force: Boolean = false) {
         if (linuxScanRunning) return
         if (!force && linuxApps.isNotEmpty() && System.currentTimeMillis() - lastLinuxScanAt < 120_000L) return
@@ -493,10 +522,13 @@ class GnomeHomeActivity : Activity() {
                 .sortedBy { it.name.lowercase(Locale.getDefault()) }
                 .toList()
             runOnUiThread {
-                linuxApps = parsed
+                val scanSucceeded = result.contains("exit=0")
+                val scannedAt = System.currentTimeMillis()
+                linuxApps = if (scanSucceeded || linuxApps.isEmpty()) parsed else linuxApps
+                if (scanSucceeded) saveCachedLinuxApps(parsed, scannedAt)
                 linuxScanRunning = false
-                lastLinuxScanAt = System.currentTimeMillis()
-                linuxScanSummary = if (!result.contains("exit=0")) { "Linux application scan failed: " + result.takeLast(1200) } else if (parsed.isEmpty()) {
+                lastLinuxScanAt = if (scanSucceeded) scannedAt else 0L
+                linuxScanSummary = if (!scanSucceeded) { "Linux application scan failed; showing the last saved catalogue when available: " + result.takeLast(1200) } else if (parsed.isEmpty()) {
                     "No launchable desktop entries were found. Entries with missing executables, hidden flags, or unavailable terminal emulators are excluded."
                 } else {
                     "Found ${parsed.size} launchable Linux applications across ${parsed.map { it.distro }.distinct().size} installed distributions."
@@ -1302,6 +1334,20 @@ class GnomeHomeActivity : Activity() {
             item("Desktop theme", "Current: ${prefs.getString("desktop_theme", "Midnight") ?: "Midnight"} · 12 built-in colour styles") {
                 showThemePicker { dialog.dismiss() }
             }
+            item("Interface font", "Current: ${prefs.getString("ui_font_label", "Modern Sans") ?: "Modern Sans"} · applies to MT-Desk labels and settings") {
+                val fontNames = arrayOf("Modern Sans", "Roboto", "Serif", "Monospace")
+                val fontFamilies = arrayOf("sans-serif", "sans-serif", "serif", "monospace")
+                val current = prefs.getString("ui_font_family", "sans-serif") ?: "sans-serif"
+                val selected = fontFamilies.indexOf(current).coerceAtLeast(0)
+                AlertDialog.Builder(this).setTitle("Choose interface font")
+                    .setSingleChoiceItems(fontNames, selected) { choice, index ->
+                        prefs.edit().putString("ui_font_family", fontFamilies[index])
+                            .putString("ui_font_label", fontNames[index]).apply()
+                        choice.dismiss()
+                        buildDesktop()
+                        toast("Interface font changed to " + fontNames[index])
+                    }.setNegativeButton("Cancel", null).show()
+            }
             item("Choose built-in wallpaper", "Browse large image previews before applying a wallpaper") {
                 showWallpaperPicker { dialog.dismiss() }
             }
@@ -1799,7 +1845,8 @@ class GnomeHomeActivity : Activity() {
             text = value
             textSize = size.toFloat()
             setTextColor(color)
-            if (bold) typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            val family = prefs.getString("ui_font_family", "sans-serif") ?: "sans-serif"
+            typeface = Typeface.create(family, if (bold) Typeface.BOLD else Typeface.NORMAL)
         }
 
     private fun rounded(color: Int, radius: Int) = GradientDrawable().apply {
