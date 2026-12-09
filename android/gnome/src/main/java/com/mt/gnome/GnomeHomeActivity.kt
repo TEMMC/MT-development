@@ -453,7 +453,7 @@ class GnomeHomeActivity : Activity() {
                 val name = item.optString("name")
                 val desktopId = item.optString("desktopId")
                 val exec = item.optString("exec")
-                if (distro.isBlank() || name.isBlank() || desktopId.isBlank() || exec.isBlank()) return@mapNotNull null
+                if (distro.isBlank() || name.isBlank() || desktopId.isBlank()) return@mapNotNull null
                 LinuxDesktopApp(distro, name, desktopId, exec, item.optString("categories"), null, item.optBoolean("terminal", false))
             }.distinctBy { it.distro + ":" + it.desktopId }.sortedBy { it.name.lowercase(Locale.ROOT) }
         } catch (_: Exception) { emptyList() }
