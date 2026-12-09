@@ -1233,7 +1233,7 @@ class ChrootManager(private val context: Context) {
             export TMPDIR=/tmp
             export HOME=/root
             export XDG_RUNTIME_DIR=/tmp/runtime-root
-            export XDG_SESSION_TYPE=x11
+            export XDG_SESSION_TYPE=wayland
             export XDG_CURRENT_DESKTOP=Phosh
             export XDG_SESSION_DESKTOP=phosh
             export DESKTOP_SESSION=phosh
@@ -1358,6 +1358,15 @@ SSHEOF
                 echo "MT-OS: Bridge client started"
             fi
             
+            # Refresh desktop-entry and icon caches before Phosh scans its app grid.
+            # This makes installed GTK/Qt/X11 apps visible after package installation.
+            for app_dir in /usr/share/applications /usr/local/share/applications /root/.local/share/applications; do
+                if [ -d "$app_dir" ] && command -v update-desktop-database >/dev/null 2>&1; then
+                    update-desktop-database "$app_dir" || true
+                fi
+            done
+            gtk-update-icon-cache -f -t /usr/share/icons/hicolor 2>/dev/null || true
+
             # Clean up any lingering Wayland sockets and loops
             if [ -f /tmp/phosh_loop.pid ]; then kill -9 $(cat /tmp/phosh_loop.pid) 2>/dev/null || true; rm /tmp/phosh_loop.pid; fi
             rm -rf /tmp/runtime-root/wayland-* 2>/dev/null || true
@@ -1366,7 +1375,7 @@ SSHEOF
             mkdir -p /etc/mtos
             cat > /etc/mtos/phoc.ini << PHOCEOF
 [core]
-xwayland=false
+xwayland=true
 
 [output:X11-1]
 mode=${screenWidth}x${screenHeight}
