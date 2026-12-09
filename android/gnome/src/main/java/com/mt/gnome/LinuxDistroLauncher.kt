@@ -47,10 +47,11 @@ internal object LinuxDistroLauncher {
      * X11 clients. The Android host remains the outer display transport.
      */
     /** Provision graphics tools in minimal guest root filesystems on first launch. */
+    @Synchronized
     fun ensureGraphicsPackages(id: String, wayland: Boolean): Pair<Int, String> {
         val required = if (wayland) "weston Xwayland openbox tint2 xterm xdpyinfo xsetroot gtk-launch" else "openbox tint2 xterm xdpyinfo xsetroot gtk-launch"
         val packageCommand = when (id) {
-            "debian", "ubuntu", "kali" -> "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y " + (if (wayland) "weston xwayland x11-utils x11-xserver-utils openbox tint2 xterm dbus-daemon libgtk-3-bin" else "x11-utils x11-xserver-utils openbox tint2 xterm libgtk-3-bin")
+            "debian", "ubuntu", "kali" -> "apt-get -o DPkg::Lock::Timeout=300 -o Acquire::Retries=3 update && DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 install -y " + (if (wayland) "weston xwayland x11-utils x11-xserver-utils openbox tint2 xterm dbus-daemon libgtk-3-bin" else "x11-utils x11-xserver-utils openbox tint2 xterm libgtk-3-bin")
             "alpine" -> "apk update && apk add " + (if (wayland) "weston xwayland xdpyinfo xsetroot openbox tint2 xterm dbus gtk+3" else "xdpyinfo xsetroot openbox tint2 xterm gtk+3")
             "arch" -> "pacman -Sy --noconfirm " + (if (wayland) "weston xorg-xwayland xorg-xdpyinfo xorg-xsetroot openbox tint2 xterm dbus gtk3" else "xorg-xdpyinfo xorg-xsetroot openbox tint2 xterm gtk3")
             "fedora", "rocky" -> "dnf install -y " + (if (wayland) "weston xorg-x11-server-Xwayland xorg-x11-utils xsetroot openbox tint2 xterm dbus-daemon gtk3" else "xorg-x11-utils xsetroot openbox tint2 xterm gtk3")
@@ -69,8 +70,55 @@ internal object LinuxDistroLauncher {
             if $check; then
                 echo 'Linux graphics dependencies are already installed.'
             else
-                echo 'Installing missing Linux graphics dependencies'
-                $packageCommand
+                # The rootfs is shared by all MT-Desk activities. Serialize package
+                # operations across sessions, not merely within this Activity.
+                mkdir -p /run
+                LOCK=/run/mt-desk-package-manager.lock
+                n=0
+                while ! mkdir "$LOCK" 2>/dev/null; do
+                    owner=$(cat "$LOCK/pid" 2>/dev/null || true)
+                    if [ -n "$owner" ] && ! kill -0 "$owner" 2>/dev/null; then
+                        rm -rf "$LOCK"
+                        continue
+                    fi
+                    n=$((n + 1))
+                    if [ "$n" -ge 300 ]; then
+                        echo 'Another MT-Desk package operation still owns the Debian package lock after 300 seconds.'
+                        exit 75
+                    fi
+                    sleep 1
+                done
+                echo $ > "$LOCK/pid"
+                trap 'rm -rf "$LOCK"' EXIT HUP INT TERM
+
+                # Also wait for apt/dpkg operations started by an older MT-Desk build.
+                n=0
+                while :; do
+                    busy=0
+                    for proc in /proc/[0-9]*/comm; do
+                        [ -r "$proc" ] || continue
+                        name=$(cat "$proc" 2>/dev/null || true)
+                        case "$name" in
+                            apt|apt-get|dpkg) busy=1 ;;
+                        esac
+                    done
+                    [ "$busy" -eq 1 ] || break
+                    n=$((n + 1))
+                    if [ "$n" -ge 300 ]; then
+                        echo 'An existing apt/dpkg process is still running. MT-Desk will not interrupt package installation.'
+                        exit 75
+                    fi
+                    sleep 1
+                done
+
+                # Recheck after acquiring the lock in case another launch installed
+                # the dependencies while this activity was waiting.
+                if $check; then
+                    echo 'Linux graphics dependencies were installed by another session.'
+                else
+                    echo 'Installing missing Linux graphics dependencies (exclusive package lock acquired)'
+                    $packageCommand
+                fi
             fi
             command -v xdpyinfo >/dev/null 2>&1 || { echo 'xdpyinfo is still missing after package installation'; exit 127; }
             command -v gtk-launch >/dev/null 2>&1 || { echo 'gtk-launch is still missing after package installation'; exit 127; }
