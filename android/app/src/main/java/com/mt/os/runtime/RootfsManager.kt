@@ -19,6 +19,7 @@ class RootfsManager(private val context: Context) {
         private const val TAG = "MT-OS.RootfsManager"
         private const val BUFFER_SIZE = 8192
         private const val PRODUCTION_DISTRO = "debian"
+        private val dependencyInstallLock = Any()
 
         val DISTRO_URLS = mapOf(
             "ubuntu" to "https://cdimage.ubuntu.com/ubuntu-base/releases/24.04/release/ubuntu-base-24.04.4-base-arm64.tar.gz",
@@ -221,20 +222,20 @@ class RootfsManager(private val context: Context) {
                 # operation and retry only lock-contention failures.
                 run_apt() {
                     attempt=1
-                    while [ "$attempt" -le 20 ]; do
-                        if apt-get -o DPkg::Lock::Timeout=300 -o APT::Get::Lock::Timeout=300 "$@" > /tmp/mtos-apt.log 2>&1; then
+                    while [ "${'$'}attempt" -le 20 ]; do
+                        if apt-get -o DPkg::Lock::Timeout=300 -o APT::Get::Lock::Timeout=300 "${'$'}@" > /tmp/mtos-apt.log 2>&1; then
                             cat /tmp/mtos-apt.log
                             return 0
                         fi
-                        code=$?
+                        code=${'$'}?
                         if grep -Eqi 'Could not get lock|Unable to lock' /tmp/mtos-apt.log; then
-                            echo "MT-Desk: apt is busy (attempt $attempt/20); waiting..."
+                            echo "MT-Desk: apt is busy (attempt ${'$'}attempt/20); waiting..."
                             cat /tmp/mtos-apt.log
                             sleep 3
                             attempt=$((attempt + 1))
                         else
                             cat /tmp/mtos-apt.log
-                            return "$code"
+                            return "${'$'}code"
                         fi
                     done
                     echo "MT-Desk: timed out waiting for the Debian package manager"
@@ -251,14 +252,14 @@ class RootfsManager(private val context: Context) {
 
                 glib-compile-schemas /usr/share/glib-2.0/schemas
                 SVG_LOADER="$(find /usr/lib -type f -name libpixbufloader-svg.so -print -quit)"
-                test -n "$SVG_LOADER"
+                test -n "${'$'}SVG_LOADER"
                 GDK_QUERY="$(find /usr -type f -name gdk-pixbuf-query-loaders -perm /111 -print -quit)"
-                if [ -n "$GDK_QUERY" ]; then
-                    "$GDK_QUERY" > "$(dirname "$GDK_QUERY")/2.10.0/loaders.cache"
+                if [ -n "${'$'}GDK_QUERY" ]; then
+                    "${'$'}GDK_QUERY" > "$(dirname "${'$'}GDK_QUERY")/2.10.0/loaders.cache"
                 fi
                 for app_dir in /usr/share/applications /usr/local/share/applications /root/.local/share/applications; do
-                    if [ -d "$app_dir" ] && command -v update-desktop-database >/dev/null 2>&1; then
-                        update-desktop-database "$app_dir" || true
+                    if [ -d "${'$'}app_dir" ] && command -v update-desktop-database >/dev/null 2>&1; then
+                        update-desktop-database "${'$'}app_dir" || true
                     fi
                 done
                 gtk-update-icon-cache -f -t /usr/share/icons/hicolor 2>/dev/null || true
