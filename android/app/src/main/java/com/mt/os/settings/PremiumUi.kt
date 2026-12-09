@@ -47,7 +47,7 @@ object PremiumUi {
             this.text = value
             textSize = size
             setTextColor(color)
-            if (bold) typeface = Typeface.create("sans", Typeface.BOLD)
+            typeface = Typeface.create(MTOSPreferences.fontFamily(context), if (bold) Typeface.BOLD else Typeface.NORMAL)
             includeFontPadding = false
         }
 
@@ -56,7 +56,7 @@ object PremiumUi {
             text = label
             isAllCaps = false
             textSize = 15f
-            typeface = Typeface.create("sans", Typeface.BOLD)
+            typeface = Typeface.create(MTOSPreferences.fontFamily(context), Typeface.BOLD)
             cornerRadius = dp(context, 12)
             minHeight = dp(context, 48)
             insetTop = 0
