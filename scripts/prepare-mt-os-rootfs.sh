@@ -63,6 +63,7 @@ run_target '
     phosh phoc gnome-console gnome-settings-daemon gsettings-desktop-schemas \
     librsvg2-common libgdk-pixbuf2.0-bin adwaita-icon-theme hicolor-icon-theme libglib2.0-bin \
     xwayland weston x11-utils x11-xserver-utils locales \
+    openbox tint2 xfce4-terminal thunar xterm desktop-file-utils \
     python3 python3-dbus python3-gi python3-pip \
     squeekboard pipewire pipewire-pulse wireplumber feedbackd \
     geoclue-2.0 iio-sensor-proxy
@@ -202,6 +203,10 @@ for required in \
   "$ROOTFS/usr/bin/phoc" \
   "$ROOTFS/usr/bin/phosh" \
   "$ROOTFS/usr/bin/kgx" \
+  "$ROOTFS/usr/bin/Xwayland" \
+  "$ROOTFS/usr/bin/openbox" \
+  "$ROOTFS/usr/bin/xfce4-terminal" \
+  "$ROOTFS/usr/bin/thunar" \
   "$ROOTFS/usr/share/glib-2.0/schemas/org.gnome.settings-daemon.peripherals.gschema.xml"; do
   if [ ! -e "$required" ]; then
     echo "::error::Required rootfs component is missing: $required"
