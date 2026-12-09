@@ -314,6 +314,12 @@ class LinuxDisplayHostActivity : Activity() {
                 }
                 return@Thread
             }
+            // Provisioning may have added terminal emulators and their .desktop
+            // launchers. Invalidate the cached app catalogue so the home screen
+            // rescans it as soon as this Linux window is closed.
+            getSharedPreferences("mt_gnome", MODE_PRIVATE).edit()
+                .putLong("linux_apps_scan_time", 0L)
+                .apply()
 
             statusOnMain("Checking the Android-hosted X11 display connection…")
             val x11Health = LinuxDistroLauncher.checkX11Display(distro)
