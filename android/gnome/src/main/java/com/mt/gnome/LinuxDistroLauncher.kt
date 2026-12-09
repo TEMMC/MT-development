@@ -75,36 +75,36 @@ internal object LinuxDistroLauncher {
                 mkdir -p /run
                 LOCK=/run/mt-desk-package-manager.lock
                 n=0
-                while ! mkdir "${'LOCK" 2>/dev/null; do
-                    owner=$(cat "$LOCK/pid" 2>/dev/null || true)
-                    if [ -n "$owner" ] && ! kill -0 "$owner" 2>/dev/null; then
-                        rm -rf "$LOCK"
+                while ! mkdir "${'$'}{'LOCK" 2>/dev/null; do
+                    owner=${'$'}(cat "${'$'}LOCK/pid" 2>/dev/null || true)
+                    if [ -n "${'$'}owner" ] && ! kill -0 "${'$'}owner" 2>/dev/null; then
+                        rm -rf "${'$'}LOCK"
                         continue
                     fi
-                    n=$((n + 1))
-                    if [ "$n" -ge 300 ]; then
+                    n=${'$'}((n + 1))
+                    if [ "${'$'}n" -ge 300 ]; then
                         echo 'Another MT-Desk package operation still owns the Debian package lock after 300 seconds.'
                         exit 75
                     fi
                     sleep 1
                 done
-                echo $ > "$LOCK/pid"
-                trap 'rm -rf "$LOCK"' EXIT HUP INT TERM
+                echo ${'$'} > "${'$'}LOCK/pid"
+                trap 'rm -rf "${'$'}LOCK"' EXIT HUP INT TERM
 
                 # Also wait for apt/dpkg operations started by an older MT-Desk build.
                 n=0
                 while :; do
                     busy=0
                     for proc in /proc/[0-9]*/comm; do
-                        [ -r "$proc" ] || continue
-                        name=$(cat "$proc" 2>/dev/null || true)
-                        case "$name" in
+                        [ -r "${'$'}proc" ] || continue
+                        name=${'$'}(cat "${'$'}proc" 2>/dev/null || true)
+                        case "${'$'}name" in
                             apt|apt-get|dpkg) busy=1 ;;
                         esac
                     done
-                    [ "$busy" -eq 1 ] || break
-                    n=$((n + 1))
-                    if [ "$n" -ge 300 ]; then
+                    [ "${'$'}busy" -eq 1 ] || break
+                    n=${'$'}((n + 1))
+                    if [ "${'$'}n" -ge 300 ]; then
                         echo 'An existing apt/dpkg process is still running. MT-Desk will not interrupt package installation.'
                         exit 75
                     fi
@@ -121,35 +121,35 @@ internal object LinuxDistroLauncher {
                 fi
             fi
 }LOCK" 2>/dev/null; do
-                    owner=${'(cat "$LOCK/pid" 2>/dev/null || true)
-                    if [ -n "$owner" ] && ! kill -0 "$owner" 2>/dev/null; then
-                        rm -rf "$LOCK"
+                    owner=${'$'}{'(cat "${'$'}LOCK/pid" 2>/dev/null || true)
+                    if [ -n "${'$'}owner" ] && ! kill -0 "${'$'}owner" 2>/dev/null; then
+                        rm -rf "${'$'}LOCK"
                         continue
                     fi
-                    n=$((n + 1))
-                    if [ "$n" -ge 300 ]; then
+                    n=${'$'}((n + 1))
+                    if [ "${'$'}n" -ge 300 ]; then
                         echo 'Another MT-Desk package operation still owns the Debian package lock after 300 seconds.'
                         exit 75
                     fi
                     sleep 1
                 done
-                echo $ > "$LOCK/pid"
-                trap 'rm -rf "$LOCK"' EXIT HUP INT TERM
+                echo ${'$'} > "${'$'}LOCK/pid"
+                trap 'rm -rf "${'$'}LOCK"' EXIT HUP INT TERM
 
                 # Also wait for apt/dpkg operations started by an older MT-Desk build.
                 n=0
                 while :; do
                     busy=0
                     for proc in /proc/[0-9]*/comm; do
-                        [ -r "$proc" ] || continue
-                        name=$(cat "$proc" 2>/dev/null || true)
-                        case "$name" in
+                        [ -r "${'$'}proc" ] || continue
+                        name=${'$'}(cat "${'$'}proc" 2>/dev/null || true)
+                        case "${'$'}name" in
                             apt|apt-get|dpkg) busy=1 ;;
                         esac
                     done
-                    [ "$busy" -eq 1 ] || break
-                    n=$((n + 1))
-                    if [ "$n" -ge 300 ]; then
+                    [ "${'$'}busy" -eq 1 ] || break
+                    n=${'$'}((n + 1))
+                    if [ "${'$'}n" -ge 300 ]; then
                         echo 'An existing apt/dpkg process is still running. MT-Desk will not interrupt package installation.'
                         exit 75
                     fi
@@ -165,35 +165,35 @@ internal object LinuxDistroLauncher {
                     $packageCommand
                 fi
             fi
-}(cat "${'LOCK/pid" 2>/dev/null || true)
-                    if [ -n "$owner" ] && ! kill -0 "$owner" 2>/dev/null; then
-                        rm -rf "$LOCK"
+}(cat "${'$'}{'LOCK/pid" 2>/dev/null || true)
+                    if [ -n "${'$'}owner" ] && ! kill -0 "${'$'}owner" 2>/dev/null; then
+                        rm -rf "${'$'}LOCK"
                         continue
                     fi
-                    n=$((n + 1))
-                    if [ "$n" -ge 300 ]; then
+                    n=${'$'}((n + 1))
+                    if [ "${'$'}n" -ge 300 ]; then
                         echo 'Another MT-Desk package operation still owns the Debian package lock after 300 seconds.'
                         exit 75
                     fi
                     sleep 1
                 done
-                echo $ > "$LOCK/pid"
-                trap 'rm -rf "$LOCK"' EXIT HUP INT TERM
+                echo ${'$'} > "${'$'}LOCK/pid"
+                trap 'rm -rf "${'$'}LOCK"' EXIT HUP INT TERM
 
                 # Also wait for apt/dpkg operations started by an older MT-Desk build.
                 n=0
                 while :; do
                     busy=0
                     for proc in /proc/[0-9]*/comm; do
-                        [ -r "$proc" ] || continue
-                        name=$(cat "$proc" 2>/dev/null || true)
-                        case "$name" in
+                        [ -r "${'$'}proc" ] || continue
+                        name=${'$'}(cat "${'$'}proc" 2>/dev/null || true)
+                        case "${'$'}name" in
                             apt|apt-get|dpkg) busy=1 ;;
                         esac
                     done
-                    [ "$busy" -eq 1 ] || break
-                    n=$((n + 1))
-                    if [ "$n" -ge 300 ]; then
+                    [ "${'$'}busy" -eq 1 ] || break
+                    n=${'$'}((n + 1))
+                    if [ "${'$'}n" -ge 300 ]; then
                         echo 'An existing apt/dpkg process is still running. MT-Desk will not interrupt package installation.'
                         exit 75
                     fi
@@ -210,34 +210,34 @@ internal object LinuxDistroLauncher {
                 fi
             fi
 }LOCK/pid" 2>/dev/null || true)
-                    if [ -n "${'owner" ] && ! kill -0 "$owner" 2>/dev/null; then
-                        rm -rf "$LOCK"
+                    if [ -n "${'$'}{'owner" ] && ! kill -0 "${'$'}owner" 2>/dev/null; then
+                        rm -rf "${'$'}LOCK"
                         continue
                     fi
-                    n=$((n + 1))
-                    if [ "$n" -ge 300 ]; then
+                    n=${'$'}((n + 1))
+                    if [ "${'$'}n" -ge 300 ]; then
                         echo 'Another MT-Desk package operation still owns the Debian package lock after 300 seconds.'
                         exit 75
                     fi
                     sleep 1
                 done
-                echo $ > "$LOCK/pid"
-                trap 'rm -rf "$LOCK"' EXIT HUP INT TERM
+                echo ${'$'} > "${'$'}LOCK/pid"
+                trap 'rm -rf "${'$'}LOCK"' EXIT HUP INT TERM
 
                 # Also wait for apt/dpkg operations started by an older MT-Desk build.
                 n=0
                 while :; do
                     busy=0
                     for proc in /proc/[0-9]*/comm; do
-                        [ -r "$proc" ] || continue
-                        name=$(cat "$proc" 2>/dev/null || true)
-                        case "$name" in
+                        [ -r "${'$'}proc" ] || continue
+                        name=${'$'}(cat "${'$'}proc" 2>/dev/null || true)
+                        case "${'$'}name" in
                             apt|apt-get|dpkg) busy=1 ;;
                         esac
                     done
-                    [ "$busy" -eq 1 ] || break
-                    n=$((n + 1))
-                    if [ "$n" -ge 300 ]; then
+                    [ "${'$'}busy" -eq 1 ] || break
+                    n=${'$'}((n + 1))
+                    if [ "${'$'}n" -ge 300 ]; then
                         echo 'An existing apt/dpkg process is still running. MT-Desk will not interrupt package installation.'
                         exit 75
                     fi
@@ -253,34 +253,34 @@ internal object LinuxDistroLauncher {
                     $packageCommand
                 fi
             fi
-}owner" ] && ! kill -0 "${'owner" 2>/dev/null; then
-                        rm -rf "$LOCK"
+}owner" ] && ! kill -0 "${'$'}{'owner" 2>/dev/null; then
+                        rm -rf "${'$'}LOCK"
                         continue
                     fi
-                    n=$((n + 1))
-                    if [ "$n" -ge 300 ]; then
+                    n=${'$'}((n + 1))
+                    if [ "${'$'}n" -ge 300 ]; then
                         echo 'Another MT-Desk package operation still owns the Debian package lock after 300 seconds.'
                         exit 75
                     fi
                     sleep 1
                 done
-                echo $ > "$LOCK/pid"
-                trap 'rm -rf "$LOCK"' EXIT HUP INT TERM
+                echo ${'$'} > "${'$'}LOCK/pid"
+                trap 'rm -rf "${'$'}LOCK"' EXIT HUP INT TERM
 
                 # Also wait for apt/dpkg operations started by an older MT-Desk build.
                 n=0
                 while :; do
                     busy=0
                     for proc in /proc/[0-9]*/comm; do
-                        [ -r "$proc" ] || continue
-                        name=$(cat "$proc" 2>/dev/null || true)
-                        case "$name" in
+                        [ -r "${'$'}proc" ] || continue
+                        name=${'$'}(cat "${'$'}proc" 2>/dev/null || true)
+                        case "${'$'}name" in
                             apt|apt-get|dpkg) busy=1 ;;
                         esac
                     done
-                    [ "$busy" -eq 1 ] || break
-                    n=$((n + 1))
-                    if [ "$n" -ge 300 ]; then
+                    [ "${'$'}busy" -eq 1 ] || break
+                    n=${'$'}((n + 1))
+                    if [ "${'$'}n" -ge 300 ]; then
                         echo 'An existing apt/dpkg process is still running. MT-Desk will not interrupt package installation.'
                         exit 75
                     fi
@@ -297,33 +297,33 @@ internal object LinuxDistroLauncher {
                 fi
             fi
 }owner" 2>/dev/null; then
-                        rm -rf "${'LOCK"
+                        rm -rf "${'$'}{'LOCK"
                         continue
                     fi
-                    n=$((n + 1))
-                    if [ "$n" -ge 300 ]; then
+                    n=${'$'}((n + 1))
+                    if [ "${'$'}n" -ge 300 ]; then
                         echo 'Another MT-Desk package operation still owns the Debian package lock after 300 seconds.'
                         exit 75
                     fi
                     sleep 1
                 done
-                echo $ > "$LOCK/pid"
-                trap 'rm -rf "$LOCK"' EXIT HUP INT TERM
+                echo ${'$'} > "${'$'}LOCK/pid"
+                trap 'rm -rf "${'$'}LOCK"' EXIT HUP INT TERM
 
                 # Also wait for apt/dpkg operations started by an older MT-Desk build.
                 n=0
                 while :; do
                     busy=0
                     for proc in /proc/[0-9]*/comm; do
-                        [ -r "$proc" ] || continue
-                        name=$(cat "$proc" 2>/dev/null || true)
-                        case "$name" in
+                        [ -r "${'$'}proc" ] || continue
+                        name=${'$'}(cat "${'$'}proc" 2>/dev/null || true)
+                        case "${'$'}name" in
                             apt|apt-get|dpkg) busy=1 ;;
                         esac
                     done
-                    [ "$busy" -eq 1 ] || break
-                    n=$((n + 1))
-                    if [ "$n" -ge 300 ]; then
+                    [ "${'$'}busy" -eq 1 ] || break
+                    n=${'$'}((n + 1))
+                    if [ "${'$'}n" -ge 300 ]; then
                         echo 'An existing apt/dpkg process is still running. MT-Desk will not interrupt package installation.'
                         exit 75
                     fi
@@ -342,30 +342,30 @@ internal object LinuxDistroLauncher {
 }LOCK"
                         continue
                     fi
-                    n=${'((n + 1))
-                    if [ "$n" -ge 300 ]; then
+                    n=${'$'}{'((n + 1))
+                    if [ "${'$'}n" -ge 300 ]; then
                         echo 'Another MT-Desk package operation still owns the Debian package lock after 300 seconds.'
                         exit 75
                     fi
                     sleep 1
                 done
-                echo $ > "$LOCK/pid"
-                trap 'rm -rf "$LOCK"' EXIT HUP INT TERM
+                echo ${'$'} > "${'$'}LOCK/pid"
+                trap 'rm -rf "${'$'}LOCK"' EXIT HUP INT TERM
 
                 # Also wait for apt/dpkg operations started by an older MT-Desk build.
                 n=0
                 while :; do
                     busy=0
                     for proc in /proc/[0-9]*/comm; do
-                        [ -r "$proc" ] || continue
-                        name=$(cat "$proc" 2>/dev/null || true)
-                        case "$name" in
+                        [ -r "${'$'}proc" ] || continue
+                        name=${'$'}(cat "${'$'}proc" 2>/dev/null || true)
+                        case "${'$'}name" in
                             apt|apt-get|dpkg) busy=1 ;;
                         esac
                     done
-                    [ "$busy" -eq 1 ] || break
-                    n=$((n + 1))
-                    if [ "$n" -ge 300 ]; then
+                    [ "${'$'}busy" -eq 1 ] || break
+                    n=${'$'}((n + 1))
+                    if [ "${'$'}n" -ge 300 ]; then
                         echo 'An existing apt/dpkg process is still running. MT-Desk will not interrupt package installation.'
                         exit 75
                     fi
@@ -382,29 +382,29 @@ internal object LinuxDistroLauncher {
                 fi
             fi
 }((n + 1))
-                    if [ "${'n" -ge 300 ]; then
+                    if [ "${'$'}{'n" -ge 300 ]; then
                         echo 'Another MT-Desk package operation still owns the Debian package lock after 300 seconds.'
                         exit 75
                     fi
                     sleep 1
                 done
-                echo $ > "$LOCK/pid"
-                trap 'rm -rf "$LOCK"' EXIT HUP INT TERM
+                echo ${'$'} > "${'$'}LOCK/pid"
+                trap 'rm -rf "${'$'}LOCK"' EXIT HUP INT TERM
 
                 # Also wait for apt/dpkg operations started by an older MT-Desk build.
                 n=0
                 while :; do
                     busy=0
                     for proc in /proc/[0-9]*/comm; do
-                        [ -r "$proc" ] || continue
-                        name=$(cat "$proc" 2>/dev/null || true)
-                        case "$name" in
+                        [ -r "${'$'}proc" ] || continue
+                        name=${'$'}(cat "${'$'}proc" 2>/dev/null || true)
+                        case "${'$'}name" in
                             apt|apt-get|dpkg) busy=1 ;;
                         esac
                     done
-                    [ "$busy" -eq 1 ] || break
-                    n=$((n + 1))
-                    if [ "$n" -ge 300 ]; then
+                    [ "${'$'}busy" -eq 1 ] || break
+                    n=${'$'}((n + 1))
+                    if [ "${'$'}n" -ge 300 ]; then
                         echo 'An existing apt/dpkg process is still running. MT-Desk will not interrupt package installation.'
                         exit 75
                     fi
@@ -426,23 +426,23 @@ internal object LinuxDistroLauncher {
                     fi
                     sleep 1
                 done
-                echo ${' > "$LOCK/pid"
-                trap 'rm -rf "$LOCK"' EXIT HUP INT TERM
+                echo ${'$'}{' > "${'$'}LOCK/pid"
+                trap 'rm -rf "${'$'}LOCK"' EXIT HUP INT TERM
 
                 # Also wait for apt/dpkg operations started by an older MT-Desk build.
                 n=0
                 while :; do
                     busy=0
                     for proc in /proc/[0-9]*/comm; do
-                        [ -r "$proc" ] || continue
-                        name=$(cat "$proc" 2>/dev/null || true)
-                        case "$name" in
+                        [ -r "${'$'}proc" ] || continue
+                        name=${'$'}(cat "${'$'}proc" 2>/dev/null || true)
+                        case "${'$'}name" in
                             apt|apt-get|dpkg) busy=1 ;;
                         esac
                     done
-                    [ "$busy" -eq 1 ] || break
-                    n=$((n + 1))
-                    if [ "$n" -ge 300 ]; then
+                    [ "${'$'}busy" -eq 1 ] || break
+                    n=${'$'}((n + 1))
+                    if [ "${'$'}n" -ge 300 ]; then
                         echo 'An existing apt/dpkg process is still running. MT-Desk will not interrupt package installation.'
                         exit 75
                     fi
@@ -458,23 +458,23 @@ internal object LinuxDistroLauncher {
                     $packageCommand
                 fi
             fi
-} > "${'LOCK/pid"
-                trap 'rm -rf "$LOCK"' EXIT HUP INT TERM
+} > "${'$'}{'LOCK/pid"
+                trap 'rm -rf "${'$'}LOCK"' EXIT HUP INT TERM
 
                 # Also wait for apt/dpkg operations started by an older MT-Desk build.
                 n=0
                 while :; do
                     busy=0
                     for proc in /proc/[0-9]*/comm; do
-                        [ -r "$proc" ] || continue
-                        name=$(cat "$proc" 2>/dev/null || true)
-                        case "$name" in
+                        [ -r "${'$'}proc" ] || continue
+                        name=${'$'}(cat "${'$'}proc" 2>/dev/null || true)
+                        case "${'$'}name" in
                             apt|apt-get|dpkg) busy=1 ;;
                         esac
                     done
-                    [ "$busy" -eq 1 ] || break
-                    n=$((n + 1))
-                    if [ "$n" -ge 300 ]; then
+                    [ "${'$'}busy" -eq 1 ] || break
+                    n=${'$'}((n + 1))
+                    if [ "${'$'}n" -ge 300 ]; then
                         echo 'An existing apt/dpkg process is still running. MT-Desk will not interrupt package installation.'
                         exit 75
                     fi
@@ -491,22 +491,22 @@ internal object LinuxDistroLauncher {
                 fi
             fi
 }LOCK/pid"
-                trap 'rm -rf "${'LOCK"' EXIT HUP INT TERM
+                trap 'rm -rf "${'$'}{'LOCK"' EXIT HUP INT TERM
 
                 # Also wait for apt/dpkg operations started by an older MT-Desk build.
                 n=0
                 while :; do
                     busy=0
                     for proc in /proc/[0-9]*/comm; do
-                        [ -r "$proc" ] || continue
-                        name=$(cat "$proc" 2>/dev/null || true)
-                        case "$name" in
+                        [ -r "${'$'}proc" ] || continue
+                        name=${'$'}(cat "${'$'}proc" 2>/dev/null || true)
+                        case "${'$'}name" in
                             apt|apt-get|dpkg) busy=1 ;;
                         esac
                     done
-                    [ "$busy" -eq 1 ] || break
-                    n=$((n + 1))
-                    if [ "$n" -ge 300 ]; then
+                    [ "${'$'}busy" -eq 1 ] || break
+                    n=${'$'}((n + 1))
+                    if [ "${'$'}n" -ge 300 ]; then
                         echo 'An existing apt/dpkg process is still running. MT-Desk will not interrupt package installation.'
                         exit 75
                     fi
@@ -529,15 +529,15 @@ internal object LinuxDistroLauncher {
                 while :; do
                     busy=0
                     for proc in /proc/[0-9]*/comm; do
-                        [ -r "${'proc" ] || continue
-                        name=$(cat "$proc" 2>/dev/null || true)
-                        case "$name" in
+                        [ -r "${'$'}{'proc" ] || continue
+                        name=${'$'}(cat "${'$'}proc" 2>/dev/null || true)
+                        case "${'$'}name" in
                             apt|apt-get|dpkg) busy=1 ;;
                         esac
                     done
-                    [ "$busy" -eq 1 ] || break
-                    n=$((n + 1))
-                    if [ "$n" -ge 300 ]; then
+                    [ "${'$'}busy" -eq 1 ] || break
+                    n=${'$'}((n + 1))
+                    if [ "${'$'}n" -ge 300 ]; then
                         echo 'An existing apt/dpkg process is still running. MT-Desk will not interrupt package installation.'
                         exit 75
                     fi
@@ -554,14 +554,14 @@ internal object LinuxDistroLauncher {
                 fi
             fi
 }proc" ] || continue
-                        name=${'(cat "$proc" 2>/dev/null || true)
-                        case "$name" in
+                        name=${'$'}{'(cat "${'$'}proc" 2>/dev/null || true)
+                        case "${'$'}name" in
                             apt|apt-get|dpkg) busy=1 ;;
                         esac
                     done
-                    [ "$busy" -eq 1 ] || break
-                    n=$((n + 1))
-                    if [ "$n" -ge 300 ]; then
+                    [ "${'$'}busy" -eq 1 ] || break
+                    n=${'$'}((n + 1))
+                    if [ "${'$'}n" -ge 300 ]; then
                         echo 'An existing apt/dpkg process is still running. MT-Desk will not interrupt package installation.'
                         exit 75
                     fi
@@ -577,14 +577,14 @@ internal object LinuxDistroLauncher {
                     $packageCommand
                 fi
             fi
-}(cat "${'proc" 2>/dev/null || true)
-                        case "$name" in
+}(cat "${'$'}{'proc" 2>/dev/null || true)
+                        case "${'$'}name" in
                             apt|apt-get|dpkg) busy=1 ;;
                         esac
                     done
-                    [ "$busy" -eq 1 ] || break
-                    n=$((n + 1))
-                    if [ "$n" -ge 300 ]; then
+                    [ "${'$'}busy" -eq 1 ] || break
+                    n=${'$'}((n + 1))
+                    if [ "${'$'}n" -ge 300 ]; then
                         echo 'An existing apt/dpkg process is still running. MT-Desk will not interrupt package installation.'
                         exit 75
                     fi
@@ -601,13 +601,13 @@ internal object LinuxDistroLauncher {
                 fi
             fi
 }proc" 2>/dev/null || true)
-                        case "${'name" in
+                        case "${'$'}{'name" in
                             apt|apt-get|dpkg) busy=1 ;;
                         esac
                     done
-                    [ "$busy" -eq 1 ] || break
-                    n=$((n + 1))
-                    if [ "$n" -ge 300 ]; then
+                    [ "${'$'}busy" -eq 1 ] || break
+                    n=${'$'}((n + 1))
+                    if [ "${'$'}n" -ge 300 ]; then
                         echo 'An existing apt/dpkg process is still running. MT-Desk will not interrupt package installation.'
                         exit 75
                     fi
@@ -627,9 +627,9 @@ internal object LinuxDistroLauncher {
                             apt|apt-get|dpkg) busy=1 ;;
                         esac
                     done
-                    [ "${'busy" -eq 1 ] || break
-                    n=$((n + 1))
-                    if [ "$n" -ge 300 ]; then
+                    [ "${'$'}{'busy" -eq 1 ] || break
+                    n=${'$'}((n + 1))
+                    if [ "${'$'}n" -ge 300 ]; then
                         echo 'An existing apt/dpkg process is still running. MT-Desk will not interrupt package installation.'
                         exit 75
                     fi
@@ -646,8 +646,8 @@ internal object LinuxDistroLauncher {
                 fi
             fi
 }busy" -eq 1 ] || break
-                    n=${'((n + 1))
-                    if [ "$n" -ge 300 ]; then
+                    n=${'$'}{'((n + 1))
+                    if [ "${'$'}n" -ge 300 ]; then
                         echo 'An existing apt/dpkg process is still running. MT-Desk will not interrupt package installation.'
                         exit 75
                     fi
@@ -664,7 +664,7 @@ internal object LinuxDistroLauncher {
                 fi
             fi
 }((n + 1))
-                    if [ "${'n" -ge 300 ]; then
+                    if [ "${'$'}{'n" -ge 300 ]; then
                         echo 'An existing apt/dpkg process is still running. MT-Desk will not interrupt package installation.'
                         exit 75
                     fi
