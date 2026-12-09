@@ -1159,7 +1159,7 @@ class GnomeHomeActivity : Activity() {
             setPadding(dp(10), dp(5), dp(8), dp(5))
         }
         val titleText = label("MT-DESK  //  CONTROL CENTER", 15, cyberAccent, true).apply {
-            typeface = Typeface.MONOSPACE
+            typeface = Typeface.create(prefs.getString("ui_font_family", "sans-serif"), Typeface.BOLD)
         }
         heading.addView(titleText,LinearLayout.LayoutParams(0,dp(40),1f))
         var minimized = false
@@ -1266,7 +1266,7 @@ class GnomeHomeActivity : Activity() {
         root.addView(body,LinearLayout.LayoutParams(-1,0,1f))
         fun page(title:String,desc:String) {
             panel.removeAllViews()
-            panel.addView(label("▸  $title", 17, cyberAccent, true).apply { typeface = Typeface.MONOSPACE })
+            panel.addView(label("▸  $title", 17, cyberAccent, true).apply { typeface = Typeface.create(prefs.getString("ui_font_family", "sans-serif"), Typeface.BOLD) })
             panel.addView(label(desc, 10, Color.rgb(157, 183, 190)).apply { setPadding(0, dp(4), 0, dp(12)) })
         }
         fun item(title:String,desc:String="",click:()->Unit) {
@@ -1344,7 +1344,9 @@ class GnomeHomeActivity : Activity() {
                         prefs.edit().putString("ui_font_family", fontFamilies[index])
                             .putString("ui_font_label", fontNames[index]).apply()
                         choice.dismiss()
+                        dialog.dismiss()
                         buildDesktop()
+                        showAppearance()
                         toast("Interface font changed to " + fontNames[index])
                     }.setNegativeButton("Cancel", null).show()
             }
