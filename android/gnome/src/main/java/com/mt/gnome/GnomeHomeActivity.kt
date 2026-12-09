@@ -699,6 +699,7 @@ class GnomeHomeActivity : Activity() {
         }
         root.addView(searchBox, LinearLayout.LayoutParams(-1, dp(46)))
         var selectedSource = if (linuxApps.isNotEmpty() || linuxScanRunning) "Linux" else "Android"
+        var visibleLimit = 80
         val sourceBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         root.addView(sourceBar, LinearLayout.LayoutParams(-1, dp(44)))
         var categories = (listOf("All") + entries.filter { it.source == selectedSource }.map { it.category }.distinct().sorted()).toMutableList()
@@ -721,6 +722,7 @@ class GnomeHomeActivity : Activity() {
                     background = rounded(if (selectedSource == source) themeColors()[1] else Color.rgb(45,51,66), 9)
                     setOnClickListener {
                         selectedSource = source
+                        visibleLimit = 80
                         categories = (listOf("All") + entries.filter { it.source == selectedSource }.map { it.category }.distinct().sorted()).toMutableList()
                         selectedCategory = "All"
                         renderApps()
@@ -736,7 +738,7 @@ class GnomeHomeActivity : Activity() {
                     textSize = 10f
                     setTextColor(Color.WHITE)
                     background = rounded(if (selectedCategory == category) themeColors()[1] else Color.rgb(45, 51, 66), 9)
-                    setOnClickListener { selectedCategory = category; renderApps() }
+                    setOnClickListener { selectedCategory = category; visibleLimit = 80; renderApps() }
                 }
                 categoryBar.addView(chip, LinearLayout.LayoutParams(-2, dp(38)).apply { setMargins(dp(3), dp(4), dp(3), dp(4)) })
             }
@@ -745,7 +747,7 @@ class GnomeHomeActivity : Activity() {
             val filtered = entries.filter { it.source == selectedSource && (selectedCategory == "All" || it.category == selectedCategory) &&
                 (term.isEmpty() || it.name.lowercase(Locale.ROOT).contains(term) || it.category.lowercase(Locale.ROOT).contains(term)) }
             if (filtered.isEmpty()) appList.addView(label(if (linuxScanRunning && selectedSource == "Linux") "Scanning installed Linux applications…" else "No launchable applications found", 12, muted).apply { setPadding(dp(12), dp(18), dp(12), dp(18)) })
-            filtered.forEach { entry ->
+            filtered.take(visibleLimit).forEach { entry ->
                 val row = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
@@ -797,10 +799,22 @@ class GnomeHomeActivity : Activity() {
                 row.addView(add, LinearLayout.LayoutParams(dp(42), dp(40)))
                 appList.addView(row, LinearLayout.LayoutParams(-1, dp(58)).apply { bottomMargin = dp(5) })
             }
+            if (filtered.size > visibleLimit) {
+                appList.addView(Button(this).apply {
+                    text = "Load more (${visibleLimit} of ${filtered.size})"
+                    isAllCaps = false
+                    setTextColor(Color.WHITE)
+                    background = rounded(themeColors()[1], 9)
+                    setOnClickListener {
+                        visibleLimit = (visibleLimit + 80).coerceAtMost(filtered.size)
+                        renderApps()
+                    }
+                }, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(6) })
+            }
         }
         searchBox.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { renderApps() }
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { visibleLimit = 80; renderApps() }
             override fun afterTextChanged(s: Editable?) {}
         })
         renderApps()
@@ -1341,8 +1355,8 @@ class GnomeHomeActivity : Activity() {
                 showThemePicker { dialog.dismiss() }
             }
             item("Interface font", "Current: ${prefs.getString("ui_font_label", "Modern Sans") ?: "Modern Sans"} · applies to MT-Desk labels and settings") {
-                val fontNames = arrayOf("Modern Sans", "Roboto", "Serif", "Monospace")
-                val fontFamilies = arrayOf("sans-serif", "sans-serif", "serif", "monospace")
+                val fontNames = arrayOf("System Default", "Modern Sans", "Roboto Medium", "Serif", "Monospace", "Rounded")
+                val fontFamilies = arrayOf("default", "sans-serif", "sans-serif-medium", "serif", "monospace", "sans-serif-rounded")
                 val current = prefs.getString("ui_font_family", "sans-serif") ?: "sans-serif"
                 val selected = fontFamilies.indexOf(current).coerceAtLeast(0)
                 AlertDialog.Builder(this).setTitle("Choose interface font")
