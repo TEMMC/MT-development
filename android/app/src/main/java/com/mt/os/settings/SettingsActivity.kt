@@ -1,6 +1,7 @@
 package com.mt.os.settings
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -68,6 +69,35 @@ class SettingsActivity : Activity() {
             ).apply {
                 isEnabled = false
                 alpha = 0.42f
+            })
+        }, PremiumUi.matchWidth())
+
+        content.addView(PremiumUi.verticalSpace(this, 26))
+        content.addView(PremiumUi.sectionLabel(this, "Appearance"))
+        content.addView(group().apply {
+            addView(row(
+                title = "Settings font",
+                subtitle = "Choose a clear typeface for MT-Desk settings",
+                trailingText = MTOSPreferences.FONT_FAMILIES.entries
+                    .firstOrNull { it.value == MTOSPreferences.fontFamily(this@SettingsActivity) }?.key
+                    ?: "Modern sans"
+            ) {
+                val choices = MTOSPreferences.FONT_FAMILIES.keys.toTypedArray()
+                val selected = MTOSPreferences.FONT_FAMILIES.values.indexOf(
+                    MTOSPreferences.fontFamily(this@SettingsActivity)
+                ).coerceAtLeast(0)
+                AlertDialog.Builder(this@SettingsActivity)
+                    .setTitle("Settings font")
+                    .setSingleChoiceItems(choices, selected) { dialog, which ->
+                        MTOSPreferences.setFontFamily(
+                            this@SettingsActivity,
+                            MTOSPreferences.FONT_FAMILIES.values.elementAt(which)
+                        )
+                        dialog.dismiss()
+                        recreate()
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show()
             })
         }, PremiumUi.matchWidth())
 
