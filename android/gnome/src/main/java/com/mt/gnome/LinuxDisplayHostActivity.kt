@@ -53,6 +53,7 @@ class LinuxDisplayHostActivity : Activity() {
     @Volatile private var recovering = false
     private var recoveryAttempts = 0
     private var lastHealthCheck = 0L
+    private var lockScreenLaunching = false
 
     private val healthCheck = object : Runnable {
         override fun run() {
@@ -487,8 +488,33 @@ class LinuxDisplayHostActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        val lockPrefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        if (lockPrefs.getBoolean(LockSecurityActivity.KEY_ENABLED, false) &&
+            !lockPrefs.getBoolean(LockSecurityActivity.KEY_SESSION_UNLOCKED, false)) {
+            main.removeCallbacks(healthCheck)
+            try { stopService(Intent(this, DesktopDockService::class.java)) } catch (_: Exception) {}
+            try { stopService(Intent(this, PointerOverlayService::class.java)) } catch (_: Exception) {}
+            if (!lockScreenLaunching) {
+                lockScreenLaunching = true
+                startActivityForResult(Intent(this, LockSecurityActivity::class.java)
+                    .putExtra(LockSecurityActivity.EXTRA_LOCKED, true), LOCK_REQUEST_CODE)
+            }
+            return
+        }
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_MINIMIZED, false).apply()
         if (waylandPrimary && launched.get()) main.postDelayed(healthCheck, 3000L)
+    }
+
+    @Deprecated("Deprecated in Android; retained for the minimum supported API")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == LOCK_REQUEST_CODE) {
+            lockScreenLaunching = false
+            if (resultCode != RESULT_OK &&
+                getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(LockSecurityActivity.KEY_ENABLED, false)) {
+                main.post { if (!isFinishing) onResume() }
+            }
+        }
     }
 
     override fun onPause() {
@@ -521,6 +547,7 @@ class LinuxDisplayHostActivity : Activity() {
         private const val BACKEND_WAYLAND = "wayland"
         private const val BACKEND_X11 = "x11"
         private const val MAX_RECOVERY_ATTEMPTS = 2
+        private const val LOCK_REQUEST_CODE = 7310
         private const val TAG = "MT-Desk.DisplayHost"
     }
 }
