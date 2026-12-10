@@ -131,14 +131,19 @@ class GnomeHomeActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        enterDesktopMode()
         if (prefs.getBoolean(LockSecurityActivity.KEY_ENABLED, false) &&
-            !prefs.getBoolean(LockSecurityActivity.KEY_SESSION_UNLOCKED, false) && !lockScreenLaunching) {
-            lockScreenLaunching = true
-            startActivityForResult(Intent(this, LockSecurityActivity::class.java)
-                .putExtra(LockSecurityActivity.EXTRA_LOCKED, true), 7302)
+            !prefs.getBoolean(LockSecurityActivity.KEY_SESSION_UNLOCKED, false)) {
+            // Do not bring the desktop, dock, pointer, or Linux windows back while locked.
+            try { stopService(Intent(this, DesktopDockService::class.java)) } catch (_: Exception) {}
+            try { stopService(Intent(this, PointerOverlayService::class.java)) } catch (_: Exception) {}
+            if (!lockScreenLaunching) {
+                lockScreenLaunching = true
+                startActivityForResult(Intent(this, LockSecurityActivity::class.java)
+                    .putExtra(LockSecurityActivity.EXTRA_LOCKED, true), 7302)
+            }
             return
         }
+        enterDesktopMode()
         if (android.provider.Settings.canDrawOverlays(this)) {
             try { startService(Intent(this, DesktopDockService::class.java)) } catch (_: Exception) {}
             if (prefs.getString("input_mode", "direct") == "trackpad") {
