@@ -366,7 +366,7 @@ class LinuxDisplayHostActivity : Activity() {
                 val compositor = if (existingWayland.first == 0) {
                     Pair(0, "Existing Wayland/Xwayland session reused")
                 } else {
-                    LinuxDistroLauncher.startWaylandCompositor(distro)
+                    LinuxDistroLauncher.startWaylandCompositor(distro) { line -> appendStartupLog(line) }
                 }
                 if (compositor.first != 0) {
                     runOnUiThread {
