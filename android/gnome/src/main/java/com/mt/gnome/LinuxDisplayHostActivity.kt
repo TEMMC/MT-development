@@ -31,6 +31,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 class LinuxDisplayHostActivity : Activity() {
     private lateinit var display: LorieView
     private lateinit var status: TextView
+    private val startupLogs = StringBuilder()
     private lateinit var backendToggle: TextView
     private lateinit var titleBar: LinearLayout
     private lateinit var titleText: TextView
@@ -124,7 +125,29 @@ class LinuxDisplayHostActivity : Activity() {
 
         val frame = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         frame.addView(display, FrameLayout.LayoutParams(-1, -1))
-        frame.addView(status, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START))
+        val logScroll = android.widget.ScrollView(this).apply {
+            isFillViewport = false
+            setBackgroundColor(0xCC080B12.toInt())
+            isVerticalScrollBarEnabled = true
+            clipToPadding = false
+        }
+        logScroll.addView(status, android.widget.ScrollView.LayoutParams(-1, -2))
+        frame.addView(logScroll, FrameLayout.LayoutParams(-1, dp(230), Gravity.TOP or Gravity.START))
+        val copyLogs = TextView(this).apply {
+            text = "COPY LOGS"
+            textSize = 11f
+            setTextColor(Color.WHITE)
+            setPadding(dp(12), dp(9), dp(12), dp(9))
+            setBackgroundColor(0xFF344563.toInt())
+            elevation = dp(4).toFloat()
+            setOnClickListener {
+                val text = synchronized(startupLogs) { startupLogs.toString() }.ifBlank { status.text.toString() }
+                val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("MT-Desk startup logs", text))
+                android.widget.Toast.makeText(this@LinuxDisplayHostActivity, "Startup logs copied", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+        frame.addView(copyLogs, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END))
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.BLACK)
@@ -306,7 +329,10 @@ class LinuxDisplayHostActivity : Activity() {
                 return@Thread
             }
             statusOnMain("Checking and preparing Linux graphics dependencies…")
-            val provision = LinuxDistroLauncher.ensureGraphicsPackages(distro, waylandPrimary)
+            appendStartupLog("=== GRAPHICS DEPENDENCY INSTALLATION ===")
+            val provision = LinuxDistroLauncher.ensureGraphicsPackages(distro, waylandPrimary) { line ->
+                appendStartupLog(line)
+            }
             if (provision.first != 0) {
                 runOnUiThread {
                     showFailure("Could not prepare the Linux graphics runtime.\n" +
@@ -390,8 +416,26 @@ class LinuxDisplayHostActivity : Activity() {
         }, "MTDesk-Linux-GUI").apply { isDaemon = true; start() }
     }
 
-    private fun statusOnMain(value: String) = runOnUiThread {
-        if (!isFinishing) { status.visibility = TextView.VISIBLE; status.text = value }
+    private fun appendStartupLog(line: String) {
+        synchronized(startupLogs) {
+            startupLogs.append(line).append('\n')
+            if (startupLogs.length > 240_000) startupLogs.delete(0, startupLogs.length - 200_000)
+        }
+        runOnUiThread {
+            if (!isFinishing && ::status.isInitialized) {
+                status.text = synchronized(startupLogs) { startupLogs.toString() }
+            }
+        }
+    }
+
+    private fun statusOnMain(value: String) {
+        appendStartupLog("[${java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date())}] $value")
+        runOnUiThread {
+            if (!isFinishing) {
+                status.visibility = TextView.VISIBLE
+                status.text = synchronized(startupLogs) { startupLogs.toString() }
+            }
+        }
     }
 
     private fun recoverWayland(reason: String) {
@@ -430,9 +474,11 @@ class LinuxDisplayHostActivity : Activity() {
     }
 
     private fun showFailure(message: String) {
+        appendStartupLog("DISPLAY STARTUP FAILED")
+        appendStartupLog(message)
         runOnUiThread {
             status.visibility = TextView.VISIBLE
-            status.text = "DISPLAY STARTUP FAILED\n$message"
+            status.text = synchronized(startupLogs) { startupLogs.toString() }
         }
     }
 
