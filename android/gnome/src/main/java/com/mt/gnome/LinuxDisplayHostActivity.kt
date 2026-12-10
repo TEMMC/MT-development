@@ -31,6 +31,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 class LinuxDisplayHostActivity : Activity() {
     private lateinit var display: LorieView
     private lateinit var status: TextView
+    private lateinit var logScroll: android.widget.ScrollView
     private val startupLogs = StringBuilder()
     private lateinit var backendToggle: TextView
     private lateinit var titleBar: LinearLayout
@@ -125,14 +126,14 @@ class LinuxDisplayHostActivity : Activity() {
 
         val frame = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         frame.addView(display, FrameLayout.LayoutParams(-1, -1))
-        val logScroll = android.widget.ScrollView(this).apply {
+        logScroll = android.widget.ScrollView(this).apply {
             isFillViewport = false
             setBackgroundColor(0xCC080B12.toInt())
             isVerticalScrollBarEnabled = true
             clipToPadding = false
         }
         logScroll.addView(status, FrameLayout.LayoutParams(-1, -2))
-        frame.addView(logScroll, FrameLayout.LayoutParams(-1, dp(230), Gravity.TOP or Gravity.START))
+        frame.addView(logScroll, FrameLayout.LayoutParams(-1, (resources.displayMetrics.heightPixels * 0.62f).toInt(), Gravity.TOP or Gravity.START))
         val copyLogs = TextView(this).apply {
             text = "COPY LOGS"
             textSize = 11f
@@ -424,6 +425,7 @@ class LinuxDisplayHostActivity : Activity() {
         runOnUiThread {
             if (!isFinishing && ::status.isInitialized) {
                 status.text = synchronized(startupLogs) { startupLogs.toString() }
+                if (::logScroll.isInitialized) logScroll.post { logScroll.fullScroll(android.view.View.FOCUS_DOWN) }
             }
         }
     }
@@ -434,6 +436,7 @@ class LinuxDisplayHostActivity : Activity() {
             if (!isFinishing) {
                 status.visibility = TextView.VISIBLE
                 status.text = synchronized(startupLogs) { startupLogs.toString() }
+                if (::logScroll.isInitialized) logScroll.post { logScroll.fullScroll(android.view.View.FOCUS_DOWN) }
             }
         }
     }
