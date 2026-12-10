@@ -470,9 +470,9 @@ internal object LinuxDistroLauncher {
     private fun quote(value: String): String =
         "'" + value.replace("'", "'\\''") + "'"
 }
-}XKB_CONFIG_ROOT/rules/evdev" || { echo "Weston cannot start: missing ${'/rules/evdev; install xkb-data"; exit 127; }
-            test -f "$XKB_CONFIG_ROOT/keycodes/evdev" || { echo "Weston cannot start: missing XKB keycodes"; exit 127; }
-            echo "Weston XKB configuration: $XKB_CONFIG_ROOT"
+            test -f /usr/share/X11/xkb/rules/evdev || { echo "Weston cannot start: missing /usr/share/X11/xkb/rules/evdev; install xkb-data"; exit 127; }
+            test -f /usr/share/X11/xkb/keycodes/evdev || { echo "Weston cannot start: missing XKB keycodes"; exit 127; }
+            echo "Weston XKB configuration: /usr/share/X11/xkb"
             nohup weston --backend=x11-backend.so --socket=wayland-0 --xwayland --idle-time=0 \
                 --log=/tmp/mt-weston.log >/tmp/mt-weston.stdout 2>&1 </dev/null &
             weston_pid=${'$'}!
@@ -730,8 +730,8 @@ internal object LinuxDistroLauncher {
         "'" + value.replace("'", "'\\''") + "'"
 }
 }XKB_CONFIG_ROOT/rules/evdev; install xkb-data"; exit 127; }
-            test -f "${'/keycodes/evdev" || { echo "Weston cannot start: missing XKB keycodes"; exit 127; }
-            echo "Weston XKB configuration: $XKB_CONFIG_ROOT"
+            test -f /usr/share/X11/xkb/keycodes/evdev || { echo "Weston cannot start: missing XKB keycodes"; exit 127; }
+            echo "Weston XKB configuration: /usr/share/X11/xkb"
             nohup weston --backend=x11-backend.so --socket=wayland-0 --xwayland --idle-time=0 \
                 --log=/tmp/mt-weston.log >/tmp/mt-weston.stdout 2>&1 </dev/null &
             weston_pid=${'$'}!
@@ -988,8 +988,8 @@ internal object LinuxDistroLauncher {
     private fun quote(value: String): String =
         "'" + value.replace("'", "'\\''") + "'"
 }
-}XKB_CONFIG_ROOT/keycodes/evdev" || { echo "Weston cannot start: missing XKB keycodes"; exit 127; }
-            echo "Weston XKB configuration: ${'"
+            test -f /usr/share/X11/xkb/keycodes/evdev || { echo "Weston cannot start: missing XKB keycodes"; exit 127; }
+            echo "Weston XKB configuration: /usr/share/X11/xkb"
             nohup weston --backend=x11-backend.so --socket=wayland-0 --xwayland --idle-time=0 \
                 --log=/tmp/mt-weston.log >/tmp/mt-weston.stdout 2>&1 </dev/null &
             weston_pid=${'$'}!
