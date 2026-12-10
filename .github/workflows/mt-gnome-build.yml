@@ -41,6 +41,19 @@ jobs:
       - name: Install Android and native build dependencies
         run: |
           set -euo pipefail
+          # The hosted runner may contain an unrelated Microsoft apt source that
+          # returns HTTP 403. Disable only that optional source; Ubuntu's official
+          # repositories remain enabled for all native build dependencies.
+          sudo bash -c '
+            set -e
+            shopt -s nullglob
+            for source in /etc/apt/sources.list.d/*microsoft*.list /etc/apt/sources.list.d/*microsoft*.sources; do
+              mv "$source" "$source.disabled"
+            done
+            if [ -f /etc/apt/sources.list ]; then
+              sed -i "/packages\\.microsoft\\.com/s/^/# disabled for MT-Desk build: /" /etc/apt/sources.list
+            fi
+          '
           sudo apt-get update
           sudo apt-get install -y bison flex ninja-build python3 python3-venv python3-pip patch pkg-config cmake libexpat1-dev libffi-dev libxml2-dev xkb-data
           sdkmanager --licenses </dev/null
