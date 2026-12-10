@@ -7,6 +7,7 @@ import android.os.HandlerThread
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import android.system.Os
+import android.system.OsConstants
 import android.util.Log
 import com.termux.x11.CmdEntryPoint
 import java.io.File
@@ -69,21 +70,21 @@ class X11ServerService : Service() {
                             throw IllegalStateException("libXlorie rejected the X server startup request")
                         }
                         val socket = File(filesDir, "tmp/.X11-unix/X0")
-                        val deadline = android.os.SystemClock.elapsedRealtime() + 10_000L
-                        while (!socket.exists() && android.os.SystemClock.elapsedRealtime() < deadline) {
+                        val deadline = android.os.SystemClock.elapsedRealtime() + 12_000L
+                        while (!isUnixSocket(socket) && android.os.SystemClock.elapsedRealtime() < deadline) {
                             Thread.sleep(100)
                         }
-                        if (!socket.exists()) {
+                        if (!isUnixSocket(socket)) {
                             throw IllegalStateException(
-                                "X server returned success but did not create its Unix socket: ${socket.absolutePath}"
+                                "X server returned success but did not create a valid Unix socket: ${socket.absolutePath}"
                             )
                         }
                         // Linux GUI clients run as Magisk root in a private mount namespace.
                         // Make the host socket path traversable before bind-mounting it into
                         // the distro rootfs.
+                        Os.chmod(File(filesDir, "tmp").absolutePath, 0x1c0)
                         Os.chmod(File(filesDir, "tmp/.X11-unix").absolutePath, 0x1ff)
-                        Os.chmod(socket.absolutePath, 0x1b6)
-                        check(socket.exists()) { "X11 socket disappeared during permission setup" }
+                        check(isUnixSocket(socket)) { "X11 socket disappeared or changed type during permission setup" }
                         Log.i(TAG, "X11 socket is ready for the Linux mount bridge: " + socket.absolutePath)
                         true
                     } catch (error: Throwable) {
@@ -129,8 +130,16 @@ class X11ServerService : Service() {
 
     private fun configureEnvironment() {
         ensureBundledXkb()
-        val appTmpDir = File(filesDir, "tmp").apply { mkdirs() }
-        File(appTmpDir, ".X11-unix").mkdirs()
+        val appTmpDir = File(filesDir, "tmp").apply {
+            if (!exists() && !mkdirs()) throw IllegalStateException("Could not create X11 TMPDIR: $absolutePath")
+            if (!isDirectory) throw IllegalStateException("X11 TMPDIR is not a directory: $absolutePath")
+        }
+        val socketDir = File(appTmpDir, ".X11-unix").apply {
+            if (!exists() && !mkdirs()) throw IllegalStateException("Could not create X11 socket directory: $absolutePath")
+            if (!isDirectory) throw IllegalStateException("X11 socket path is not a directory: $absolutePath")
+        }
+        Os.chmod(appTmpDir.absolutePath, 0x1c0)
+        Os.chmod(socketDir.absolutePath, 0x1ff)
         Os.setenv("TMPDIR", appTmpDir.absolutePath, true)
         Os.setenv("XDG_RUNTIME_DIR", appTmpDir.absolutePath, true)
         Os.setenv("PREFIX", File(filesDir, "usr").absolutePath, true)
@@ -157,10 +166,25 @@ class X11ServerService : Service() {
         Os.setenv("TERMUX_X11_DEBUG", "1", true)
         Log.i(TAG, "Using XKB_CONFIG_ROOT=" + xkbRoot.absolutePath)
 
-        val staleSocket = File(appTmpDir, ".X11-unix/X0")
-        if (staleSocket.exists() && !staleSocket.delete()) {
-            Log.w(TAG, "Could not remove stale X11 socket ${staleSocket.absolutePath}")
+        val staleSocket = File(socketDir, "X0")
+        val staleLock = File(appTmpDir, ".X0-lock")
+        listOf(staleSocket, staleLock).forEach { stale ->
+            if (stale.exists() && !stale.delete()) {
+                throw IllegalStateException("Could not remove stale X11 entry: ${stale.absolutePath}")
+            }
         }
+    }
+
+    /** Validate the kernel file type; a regular file named X0 is never a display socket. */
+    private fun isUnixSocket(file: File): Boolean = try {
+        if (!file.exists()) false
+        else {
+            val mode = Os.lstat(file.absolutePath).st_mode
+            (mode and OsConstants.S_IFMT) == OsConstants.S_IFSOCK
+        }
+    } catch (error: Throwable) {
+        Log.w(TAG, "Could not validate X11 socket ${file.absolutePath}", error)
+        false
     }
 
     private companion object {
