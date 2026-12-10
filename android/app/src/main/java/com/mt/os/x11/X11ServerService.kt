@@ -7,10 +7,12 @@ import android.os.HandlerThread
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import android.system.Os
+import android.system.OsConstants
 import android.util.Log
 import com.termux.x11.CmdEntryPoint
 import java.io.File
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /** Hosts the bundled X server in a process separate from LorieView. */
 class X11ServerService : Service() {
@@ -30,6 +32,9 @@ class X11ServerService : Service() {
             if (ensureServerStarted()) cmdEntryPoint.logcatOutput else null
     }
 
+    private lateinit var socketFile: File
+    private lateinit var lockFile: File
+
     override fun onCreate() {
         super.onCreate()
         serverThread = HandlerThread("X11Server").apply { start() }
@@ -39,7 +44,7 @@ class X11ServerService : Service() {
 
     override fun onBind(intent: Intent?): IBinder = binder
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_NOT_STICKY
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int) = START_NOT_STICKY
 
     override fun onDestroy() {
         serverThread.quitSafely()
@@ -48,19 +53,25 @@ class X11ServerService : Service() {
     }
 
     private fun ensureServerStarted(): Boolean {
-        if (started) return startSucceeded
+        if (started) return startSucceeded && isValidSocket(socketFile)
         val latch: CountDownLatch
         synchronized(stateLock) {
-            if (started) return startSucceeded
+            if (started) return startSucceeded && isValidSocket(socketFile)
             latch = startLatch ?: CountDownLatch(1).also { created ->
                 startLatch = created
                 serverHandler.post {
                     val success = try {
                         configureEnvironment()
                         Log.i(TAG, "Starting native X server in pid=${android.os.Process.myPid()}")
-                        // MT-OS uses direct touchscreen input. Disable the X
-                        // server cursor itself so no mouse arrow is composited.
-                        cmdEntryPoint.start(arrayOf(":0", "-nolock", "-legacy-drawing", "-nocursor"))
+                        val nativeStarted = cmdEntryPoint.start(
+                            arrayOf(":0", "-nolock", "-legacy-drawing", "-nocursor")
+                        )
+                        if (!nativeStarted) {
+                            Log.e(TAG, "Native X server entry point returned false")
+                            false
+                        } else {
+                            awaitSocketReady(12_000L)
+                        }
                     } catch (error: Throwable) {
                         Log.e(TAG, "Native X server failed to start", error)
                         false
@@ -68,13 +79,17 @@ class X11ServerService : Service() {
                     startSucceeded = success
                     started = true
                     created.countDown()
-                    Log.i(TAG, "Native X server start result=$startSucceeded")
+                    Log.i(TAG, "Native X server start result=$startSucceeded; socket=${socketFile.absolutePath}")
                 }
             }
         }
         return try {
-            latch.await()
-            startSucceeded
+            if (!latch.await(20, TimeUnit.SECONDS)) {
+                Log.e(TAG, "Timed out waiting for native X server startup")
+                false
+            } else {
+                startSucceeded && isValidSocket(socketFile)
+            }
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
             false
@@ -82,8 +97,16 @@ class X11ServerService : Service() {
     }
 
     private fun configureEnvironment() {
-        val appTmpDir = File(filesDir, "tmp").apply { mkdirs() }
-        File(appTmpDir, ".X11-unix").mkdirs()
+        val appTmpDir = File(filesDir, "tmp").apply {
+            if (!exists() && !mkdirs()) throw IllegalStateException("Could not create X11 TMPDIR: $absolutePath")
+            if (!isDirectory) throw IllegalStateException("X11 TMPDIR is not a directory: $absolutePath")
+        }
+        val socketDir = File(appTmpDir, ".X11-unix").apply {
+            if (!exists() && !mkdirs()) throw IllegalStateException("Could not create X11 socket directory: $absolutePath")
+            if (!isDirectory) throw IllegalStateException("X11 socket path is not a directory: $absolutePath")
+        }
+        Os.chmod(appTmpDir.absolutePath, 0x1C0) // 0700: private to this app UID
+        Os.chmod(socketDir.absolutePath, 0x1FF) // 0777: bind-mounted guest clients can connect
         Os.setenv("TMPDIR", appTmpDir.absolutePath, true)
         Os.setenv("XDG_RUNTIME_DIR", appTmpDir.absolutePath, true)
         Os.setenv("PREFIX", File(filesDir, "usr").absolutePath, true)
@@ -92,10 +115,47 @@ class X11ServerService : Service() {
         val xkbRoot = File(filesDir, "rootfs/usr/share/X11/xkb")
         if (xkbRoot.exists()) Os.setenv("XKB_CONFIG_ROOT", xkbRoot.absolutePath, true)
 
-        val staleSocket = File(appTmpDir, ".X11-unix/X0")
-        if (staleSocket.exists() && !staleSocket.delete()) {
-            Log.w(TAG, "Could not remove stale X11 socket ${staleSocket.absolutePath}")
+        socketFile = File(socketDir, "X0")
+        lockFile = File(appTmpDir, ".X0-lock")
+        // The server is newly starting in this isolated service process. Remove
+        // stale filesystem entries left by a killed process; never create a fake socket.
+        removeStaleEntry(socketFile)
+        removeStaleEntry(lockFile)
+        Log.i(TAG, "Prepared X11 paths: TMPDIR=${appTmpDir.absolutePath}, socket=${socketFile.absolutePath}")
+    }
+
+    private fun removeStaleEntry(file: File) {
+        if (!file.exists()) return
+        if (!file.delete()) throw IllegalStateException("Could not remove stale X11 entry: ${file.absolutePath}")
+    }
+
+    private fun isValidSocket(file: File): Boolean {
+        return try {
+            if (!file.exists()) return false
+            val mode = Os.lstat(file.absolutePath).st_mode
+            (mode and OsConstants.S_IFMT) == OsConstants.S_IFSOCK
+        } catch (error: Throwable) {
+            Log.w(TAG, "X11 socket validation failed for ${file.absolutePath}", error)
+            false
         }
+    }
+
+    private fun awaitSocketReady(timeoutMs: Long): Boolean {
+        val deadline = android.os.SystemClock.elapsedRealtime() + timeoutMs
+        while (android.os.SystemClock.elapsedRealtime() < deadline) {
+            if (isValidSocket(socketFile)) {
+                Log.i(TAG, "Validated X11 Unix socket: ${socketFile.absolutePath}")
+                return true
+            }
+            try {
+                Thread.sleep(100)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                return false
+            }
+        }
+        Log.e(TAG, "X server returned but did not create a Unix socket at ${socketFile.absolutePath}")
+        return false
     }
 
     private companion object {
