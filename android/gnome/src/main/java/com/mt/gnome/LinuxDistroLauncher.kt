@@ -111,7 +111,14 @@ internal object LinuxDistroLauncher {
             $waylandCheck
             if ${wayland}; then
                 export XKB_CONFIG_ROOT=/usr/share/X11/xkb
-                if [ ! -d "${'
+                if [ ! -f /usr/share/X11/xkb/rules/evdev ] || [ ! -f /usr/share/X11/xkb/keycodes/evdev ]; then
+                    echo 'XKB database is incomplete; reinstalling Debian xkb-data'
+                    case "${id}" in debian|ubuntu|kali) apt_retry install --reinstall -y xkb-data ;; esac
+                fi
+                test -f /usr/share/X11/xkb/rules/evdev || { echo 'XKB rules still missing after xkb-data installation'; exit 127; }
+                test -f /usr/share/X11/xkb/keycodes/evdev || { echo 'XKB keycodes still missing after xkb-data installation'; exit 127; }
+                echo 'XKB keyboard database verified at /usr/share/X11/xkb'
+            fi
             echo 'Linux graphics dependencies are ready.'
         """.trimIndent()
         return runCommand(id, command, 1800, onOutput)
