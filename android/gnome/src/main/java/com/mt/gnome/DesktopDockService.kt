@@ -28,6 +28,13 @@ class DesktopDockService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val lockPrefs = getSharedPreferences("mt_gnome", MODE_PRIVATE)
+        if (lockPrefs.getBoolean(LockSecurityActivity.KEY_ENABLED, false) &&
+            !lockPrefs.getBoolean(LockSecurityActivity.KEY_SESSION_UNLOCKED, false)) {
+            removeAllWindows()
+            stopSelf()
+            return START_NOT_STICKY
+        }
         when (intent?.action) {
             "com.mt.gnome.DOCK_SHOW" -> { if (dock == null) buildDock(); getSharedPreferences("mt_gnome", MODE_PRIVATE).edit().putBoolean("dock_visible", true).apply() }
             "com.mt.gnome.DOCK_HIDE" -> { if (dock != null) { try { manager?.removeView(dock) } catch (_: Exception) {}; dock = null }; getSharedPreferences("mt_gnome", MODE_PRIVATE).edit().putBoolean("dock_visible", false).apply() }
@@ -44,6 +51,12 @@ class DesktopDockService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        val lockPrefs = getSharedPreferences("mt_gnome", MODE_PRIVATE)
+        if (lockPrefs.getBoolean(LockSecurityActivity.KEY_ENABLED, false) &&
+            !lockPrefs.getBoolean(LockSecurityActivity.KEY_SESSION_UNLOCKED, false)) {
+            stopSelf()
+            return
+        }
         if (!android.provider.Settings.canDrawOverlays(this)) {
             stopSelf()
             return
@@ -88,6 +101,15 @@ class DesktopDockService : Service() {
         }
         toggle = bubble; toggleParams = params
         try { manager?.addView(bubble, params) } catch (_: Exception) { stopSelf() }
+    }
+
+
+    private fun removeAllWindows() {
+        try { dock?.let { manager?.removeView(it) } } catch (_: Exception) {}
+        try { toggle?.let { manager?.removeView(it) } } catch (_: Exception) {}
+        dock = null
+        toggle = null
+        toggleParams = null
     }
 
     private fun toggleDock() {
