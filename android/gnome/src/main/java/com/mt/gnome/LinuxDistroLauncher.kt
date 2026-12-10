@@ -49,18 +49,18 @@ internal object LinuxDistroLauncher {
     /** Provision graphics tools in minimal guest root filesystems on first launch. */
     @Synchronized
     fun ensureGraphicsPackages(id: String, wayland: Boolean, onOutput: (String) -> Unit = {}): Pair<Int, String> {
-        val required = if (wayland) "weston Xwayland openbox tint2 xterm xdpyinfo xsetroot gtk-launch" else "openbox tint2 xterm xdpyinfo xsetroot gtk-launch"
+        val required = if (wayland) "weston Xwayland xkb-data openbox tint2 xterm xdpyinfo xsetroot gtk-launch" else "openbox tint2 xterm xdpyinfo xsetroot gtk-launch"
         val packageCommand = when (id) {
             "debian", "ubuntu", "kali" -> "apt_retry update && apt_retry install -y --no-install-recommends " + (if (wayland) "weston xwayland xkb-data x11-utils x11-xserver-utils openbox tint2 xterm dbus-daemon libgtk-3-bin" else "x11-utils x11-xserver-utils openbox tint2 xterm libgtk-3-bin")
             "alpine" -> "apk update && apk add " + (if (wayland) "weston xwayland xkeyboard-config xdpyinfo xsetroot openbox tint2 xterm dbus gtk+3" else "xdpyinfo xsetroot openbox tint2 xterm gtk+3")
             "arch" -> "pacman -Sy --noconfirm " + (if (wayland) "weston xorg-xwayland xkeyboard-config xorg-xdpyinfo xorg-xsetroot openbox tint2 xterm dbus gtk3" else "xorg-xdpyinfo xorg-xsetroot openbox tint2 xterm gtk3")
             "fedora", "rocky" -> "dnf install -y " + (if (wayland) "weston xorg-x11-server-Xwayland xkeyboard-config xorg-x11-utils xsetroot openbox tint2 xterm dbus-daemon gtk3" else "xorg-x11-utils xsetroot openbox tint2 xterm gtk3")
-            "void" -> "xbps-install -Sy " + (if (wayland) "weston xwayland xdpyinfo xsetroot openbox tint2 xterm dbus gtk+3" else "xdpyinfo xsetroot openbox tint2 xterm gtk+3")
+            "void" -> "xbps-install -Sy " + (if (wayland) "weston xwayland xkeyboard-config xdpyinfo xsetroot openbox tint2 xterm dbus gtk+3" else "xdpyinfo xsetroot openbox tint2 xterm gtk+3")
             "opensuse" -> "zypper --non-interactive refresh && zypper --non-interactive install " + (if (wayland) "weston xwayland xkb-data xdpyinfo xsetroot openbox tint2 xterm dbus-1 gtk3-tools" else "xdpyinfo xsetroot openbox tint2 xterm gtk3-tools")
             "gentoo" -> "emerge --sync && emerge --ask=n " + (if (wayland) "gui-wm/weston x11-base/xwayland x11-libs/xkeyboard-config x11-apps/xdpyinfo x11-apps/xsetroot x11-wm/openbox x11-misc/tint2 x11-terms/xterm sys-apps/dbus x11-libs/gtk+:3" else "x11-apps/xdpyinfo x11-apps/xsetroot x11-wm/openbox x11-misc/tint2 x11-terms/xterm x11-libs/gtk+:3")
             else -> return Pair(127, "Automatic graphics provisioning is not configured for '$id'. Install: $required")
         }
-        val check = if (wayland) "command -v weston >/dev/null 2>&1 && command -v Xwayland >/dev/null 2>&1 && command -v openbox >/dev/null 2>&1 && command -v tint2 >/dev/null 2>&1 && command -v xterm >/dev/null 2>&1 && command -v xdpyinfo >/dev/null 2>&1 && command -v xsetroot >/dev/null 2>&1 && command -v gtk-launch >/dev/null 2>&1" else "command -v openbox >/dev/null 2>&1 && command -v tint2 >/dev/null 2>&1 && command -v xterm >/dev/null 2>&1 && command -v xdpyinfo >/dev/null 2>&1 && command -v xsetroot >/dev/null 2>&1 && command -v gtk-launch >/dev/null 2>&1"
+        val check = if (wayland) "command -v weston >/dev/null 2>&1 && command -v Xwayland >/dev/null 2>&1 && command -v openbox >/dev/null 2>&1 && command -v tint2 >/dev/null 2>&1 && command -v xterm >/dev/null 2>&1 && command -v xdpyinfo >/dev/null 2>&1 && command -v xsetroot >/dev/null 2>&1 && command -v gtk-launch >/dev/null 2>&1 && test -f /usr/share/X11/xkb/rules/evdev && test -f /usr/share/X11/xkb/keycodes/evdev" else "command -v openbox >/dev/null 2>&1 && command -v tint2 >/dev/null 2>&1 && command -v xterm >/dev/null 2>&1 && command -v xdpyinfo >/dev/null 2>&1 && command -v xsetroot >/dev/null 2>&1 && command -v gtk-launch >/dev/null 2>&1"
         val waylandCheck = if (wayland) listOf(
             "command -v weston >/dev/null 2>&1 || { echo 'Weston is still missing after package installation'; exit 127; }",
             "command -v Xwayland >/dev/null 2>&1 || { echo 'Xwayland is still missing after package installation'; exit 127; }"
@@ -196,7 +196,7 @@ internal object LinuxDistroLauncher {
         return runCommand(id, command, 30)
     }
 
-    fun startWaylandCompositor(id: String): Pair<Int, String> {
+    fun startWaylandCompositor(id: String, onOutput: (String) -> Unit = {}): Pair<Int, String> {
         val command = """
             set -eu
             command -v weston >/dev/null 2>&1 || { echo 'Weston is not installed in this distribution'; exit 127; }
@@ -252,7 +252,7 @@ internal object LinuxDistroLauncher {
             echo "Xwayland bridge ready on ${'$'}(cat /run/user/0/mt-xwayland-display)"
             tail -n 12 /tmp/mt-weston.log 2>/dev/null || true
         """.trimIndent()
-        return runCommand(id, command, 30)
+        return runCommand(id, command, 30, onOutput)
     }
 
     fun stopWaylandCompositor(id: String): Pair<Int, String> {
