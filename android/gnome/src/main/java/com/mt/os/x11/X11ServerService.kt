@@ -12,6 +12,7 @@ import android.util.Log
 import com.termux.x11.CmdEntryPoint
 import java.io.File
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /** Hosts the bundled X server in a process separate from LorieView. */
 class X11ServerService : Service() {
@@ -99,8 +100,12 @@ class X11ServerService : Service() {
             }
         }
         return try {
-            latch.await()
-            startSucceeded
+            if (!latch.await(20, TimeUnit.SECONDS)) {
+                Log.e(TAG, "Timed out waiting for native X server startup")
+                false
+            } else {
+                startSucceeded && isUnixSocket(File(filesDir, "tmp/.X11-unix/X0"))
+            }
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
             false
