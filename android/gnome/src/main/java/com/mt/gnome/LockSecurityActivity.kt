@@ -1,6 +1,8 @@
 package com.mt.gnome
 
 import android.app.Activity
+import android.app.admin.DevicePolicyManager
+import android.content.ComponentName
 import android.app.AlertDialog
 import android.graphics.Color
 import android.graphics.Canvas
@@ -39,6 +41,24 @@ class LockSecurityActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val locked = intent.getBooleanExtra(EXTRA_LOCKED, false)
+        if (locked) {
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE or android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            if (android.os.Build.VERSION.SDK_INT >= 27) {
+                setShowWhenLocked(true)
+                setTurnScreenOn(true)
+            } else {
+                @Suppress("DEPRECATION")
+                window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or android.view.WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+            }
+            window.decorView.systemUiVisibility = (
+                View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                    View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+            )
+            try { stopService(android.content.Intent(this, DesktopDockService::class.java)) } catch (_: Exception) {}
+            try { stopService(android.content.Intent(this, PointerOverlayService::class.java)) } catch (_: Exception) {}
+            enterDeviceOwnerLockTaskIfAvailable()
+        }
         selectedMode = prefs.getString(KEY_MODE, "pin") ?: "pin"
         buildUi(locked)
     }
@@ -195,6 +215,7 @@ class LockSecurityActivity : Activity() {
                 status.text = "Connect at least four dots."
             } else if (verifyCredential(value)) {
                 prefs.edit().putBoolean(KEY_SESSION_UNLOCKED, true).apply()
+                try { stopLockTask() } catch (_: Exception) {}
                 setResult(RESULT_OK)
                 finish()
             } else {
@@ -271,6 +292,40 @@ class LockSecurityActivity : Activity() {
             return true
         }
         override fun performClick(): Boolean { super.performClick(); return true }
+    }
+
+
+    /** Device-wide kiosk enforcement requires explicit Android Device Owner provisioning. */
+    private fun enterDeviceOwnerLockTaskIfAvailable() {
+        try {
+            val dpm = getSystemService(DEVICE_POLICY_SERVICE) as DevicePolicyManager
+            if (!dpm.isDeviceOwnerApp(packageName)) return
+            val admin = ComponentName(this, MTGNOMEDeviceAdminReceiver::class.java)
+            dpm.setLockTaskPackages(admin, arrayOf(packageName))
+            if (android.os.Build.VERSION.SDK_INT >= 28) {
+                dpm.setLockTaskFeatures(admin, DevicePolicyManager.LOCK_TASK_FEATURE_NONE)
+            }
+            if (android.os.Build.VERSION.SDK_INT >= 23) dpm.setStatusBarDisabled(admin, true)
+            startLockTask()
+        } catch (error: Exception) {
+            android.util.Log.e("MTDesk.Lock", "Could not enter Device Owner lock task mode", error)
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (intent.getBooleanExtra(EXTRA_LOCKED, false) && hasFocus) {
+            window.decorView.systemUiVisibility = (
+                View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                    View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+            )
+        }
+    }
+
+    override fun onBackPressed() {
+        if (intent.getBooleanExtra(EXTRA_LOCKED, false)) return
+        super.onBackPressed()
     }
 
     private fun saveCredential(value: String) {
