@@ -131,7 +131,7 @@ class LinuxDisplayHostActivity : Activity() {
             isVerticalScrollBarEnabled = true
             clipToPadding = false
         }
-        logScroll.addView(status, android.widget.ScrollView.LayoutParams(-1, -2))
+        logScroll.addView(status, FrameLayout.LayoutParams(-1, -2))
         frame.addView(logScroll, FrameLayout.LayoutParams(-1, dp(230), Gravity.TOP or Gravity.START))
         val copyLogs = TextView(this).apply {
             text = "COPY LOGS"
