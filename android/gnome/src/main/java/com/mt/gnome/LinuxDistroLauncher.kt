@@ -212,7 +212,7 @@ internal object LinuxDistroLauncher {
             export DISPLAY=:0 XDG_RUNTIME_DIR=/run/user/0
             export XKB_CONFIG_ROOT=/usr/share/X11/xkb
             test -f /usr/share/X11/xkb/rules/evdev || { echo "Weston cannot start: missing /usr/share/X11/xkb/rules/evdev; install xkb-data"; exit 127; }
-            test -f "$XKB_CONFIG_ROOT/keycodes/evdev" || { echo "Weston cannot start: missing XKB keycodes"; exit 127; }
+            test -f /usr/share/X11/xkb/keycodes/evdev || { echo "Weston cannot start: missing XKB keycodes"; exit 127; }
             echo "Weston XKB configuration: /usr/share/X11/xkb"
             nohup weston --backend=x11-backend.so --socket=wayland-0 --xwayland --idle-time=0 \
                 --log=/tmp/mt-weston.log >/tmp/mt-weston.stdout 2>&1 </dev/null &
