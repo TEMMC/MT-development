@@ -7,6 +7,8 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.system.Os
+import android.system.OsConstants
 import android.util.Log
 import android.view.Gravity
 import android.view.MotionEvent
@@ -322,15 +324,23 @@ class LinuxDisplayHostActivity : Activity() {
         if (!launched.compareAndSet(false, true) || isFinishing) return
         Thread({
             val socket = File(filesDir, "tmp/.X11-unix/X0")
+            val socketDir = socket.parentFile
             var attempts = 0
-            while (!socket.exists() && attempts < 60) {
-                try { Thread.sleep(250) } catch (_: InterruptedException) { break }
+            while (!isFinishing && !isUnixSocket(socket) && attempts < 80) {
+                try { Thread.sleep(250) } catch (_: InterruptedException) { return@Thread }
                 attempts++
             }
-            if (!socket.exists()) {
-                runOnUiThread { showFailure("The X11 transport socket was not created: ${socket.absolutePath}") }
+            if (isFinishing) return@Thread
+            if (!isUnixSocket(socket)) {
+                val detail = "X11 server did not publish a valid Unix socket after 20 seconds: " +
+                    socket.absolutePath + "\\nSocket directory: " + socketDir?.absolutePath +
+                    "\\nDirectory exists: " + (socketDir?.isDirectory == true) +
+                    "\\nStale lock exists: " + File(filesDir, "tmp/.X0-lock").exists() +
+                    "\\nA regular file named X0 is not accepted as a display socket."
+                runOnUiThread { showFailure(detail) }
                 return@Thread
             }
+            appendStartupLog("Validated host X11 socket: " + socket.absolutePath)
             statusOnMain("Checking and preparing Linux graphics dependencies…")
             appendStartupLog("=== GRAPHICS DEPENDENCY INSTALLATION ===")
             val provision = LinuxDistroLauncher.ensureGraphicsPackages(distro, waylandPrimary) { line ->
@@ -417,6 +427,17 @@ class LinuxDisplayHostActivity : Activity() {
                 }
             }
         }, "MTDesk-Linux-GUI").apply { isDaemon = true; start() }
+    }
+
+    /** Accept only a real Unix-domain socket; an empty file named X0 is not a display. */
+    private fun isUnixSocket(file: File): Boolean = try {
+        if (!file.exists()) false
+        else {
+            val mode = Os.lstat(file.absolutePath).st_mode
+            (mode and OsConstants.S_IFMT) == OsConstants.S_IFSOCK
+        }
+    } catch (_: Exception) {
+        false
     }
 
     private fun appendStartupLog(line: String) {
