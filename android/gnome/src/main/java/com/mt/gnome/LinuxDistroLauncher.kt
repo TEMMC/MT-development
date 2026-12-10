@@ -111,10 +111,6 @@ internal object LinuxDistroLauncher {
             $waylandCheck
             if ${wayland}; then
                 export XKB_CONFIG_ROOT=/usr/share/X11/xkb
-                if [ ! -f /usr/share/X11/xkb/rules/evdev ] || [ ! -f /usr/share/X11/xkb/keycodes/evdev ]; then
-                    echo 'XKB keyboard database is incomplete; reinstalling xkb-data…'
-                    apt_retry install --reinstall -y xkb-data
-                fi
                 test -f /usr/share/X11/xkb/rules/evdev || { echo 'Missing XKB rules: /usr/share/X11/xkb/rules/evdev'; exit 127; }
                 test -f /usr/share/X11/xkb/keycodes/evdev || { echo 'Missing XKB keycodes: /usr/share/X11/xkb/keycodes/evdev'; exit 127; }
                 echo 'XKB keyboard database verified at /usr/share/X11/xkb'
