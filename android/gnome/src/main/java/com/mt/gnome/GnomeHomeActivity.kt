@@ -518,7 +518,15 @@ class GnomeHomeActivity : Activity() {
                 "[ -f \"\$Q\" ] && { ICONFILE=\"\$Q\"; break; }; done;; esac; " +
                 "ICON64=\"\"; [ -z \"\$ICONFILE\" ] || ICON64=\$(base64 \"\$ICONFILE\" 2>/dev/null | tr -d '\\n'); " +
                 "B=\$(basename \"\$F\" .desktop); printf '%s\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\n' \"\$D\" \"\$N\" \"\$B\" \"\$E\" \"\$C\" \"\$ICON64\" \"\$T\"; " +
-                "done < \"\$LIST\"; rm -f \"\$LIST\"; done"
+                "done < \"\$LIST\"; " +
+                // Also expose useful interactive CLI programs as launchable menu
+                // entries. They are opened in a managed xterm window, not executed
+                // invisibly in the background.
+                "for T in cmatrix sl htop btop top bashtop bpytop neofetch fastfetch ncdu ranger nnn mc nano vim nvim less tty-clock cava; do " +
+                "chroot \"\$R\" /bin/sh -c 'command -v \"\$1\" >/dev/null 2>&1' _ \"\$T\" || continue; " +
+                "case \"\$T\" in cmatrix) N='CMatrix';; sl) N='Steam Locomotive (sl)';; htop) N='htop';; btop) N='btop';; top) N='System Monitor (top)';; bashtop) N='BashTop';; bpytop) N='Bpytop';; neofetch) N='Neofetch';; fastfetch) N='Fastfetch';; ncdu) N='NCurses Disk Usage';; ranger) N='Ranger File Manager';; nnn) N='nnn File Manager';; mc) N='Midnight Commander';; nano) N='Nano Editor';; vim) N='Vim Editor';; nvim) N='Neovim';; less) N='Pager (less)';; tty-clock) N='Terminal Clock';; cava) N='Cava Audio Visualizer';; esac; " +
+                "printf '%s\\t%s\\t%s\\t%s\\t%s\\t%s\\ttrue\\n' \"\$D\" \"\$N\" \"cli-\$T\" \"\$T\" 'TerminalEmulator;System;' ''; " +
+                "done; rm -f \"\$LIST\"; done"
             val result = RootWindowBridge(this).runRoot(script)
             val parsed: List<LinuxDesktopApp> = result.lineSequence().mapNotNull { line ->
                 val p = line.split('\t', limit = 7)
