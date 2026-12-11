@@ -202,6 +202,7 @@ internal object LinuxDistroLauncher {
             set -eu
             command -v weston >/dev/null 2>&1 || { echo 'Weston is not installed in this distribution'; exit 127; }
             command -v Xwayland >/dev/null 2>&1 || { echo 'Xwayland is not installed in this distribution'; exit 127; }
+            command -v xdpyinfo >/dev/null 2>&1 || { echo 'xdpyinfo is not installed'; exit 127; }
             mkdir -p /run/user/0
             chmod 700 /run/user/0
             if [ -f /run/user/0/mt-weston.pid ]; then
@@ -210,52 +211,45 @@ internal object LinuxDistroLauncher {
             fi
             rm -f /run/user/0/wayland-0 /run/user/0/wayland-0.lock /run/user/0/mt-xwayland-display
             rm -f /tmp/mt-weston.log /tmp/mt-weston.stdout
-            export DISPLAY=:0 XDG_RUNTIME_DIR=/run/user/0
-            export XKB_CONFIG_ROOT=/usr/share/X11/xkb
-            test -f /usr/share/X11/xkb/rules/evdev || { echo "Weston cannot start: missing XKB rules; install xkb-data"; exit 127; }
-            test -f /usr/share/X11/xkb/keycodes/evdev || { echo "Weston cannot start: missing XKB keycodes"; exit 127; }
-            echo "Weston XKB configuration: /usr/share/X11/xkb"
-            nohup weston --backend=x11-backend.so --socket=wayland-0 --xwayland --idle-time=0 \
-                --log=/tmp/mt-weston.log >/tmp/mt-weston.stdout 2>&1 </dev/null &
+            export DISPLAY=:0 XDG_RUNTIME_DIR=/run/user/0 XKB_CONFIG_ROOT=/usr/share/X11/xkb
+            test -f /usr/share/X11/xkb/rules/evdev || { echo 'Weston cannot start: missing XKB rules'; exit 127; }
+            test -f /usr/share/X11/xkb/keycodes/evdev || { echo 'Weston cannot start: missing XKB keycodes'; exit 127; }
+            nohup weston --backend=x11-backend.so --socket=wayland-0 --xwayland --idle-time=0 --log=/tmp/mt-weston.log >/tmp/mt-weston.stdout 2>&1 </dev/null &
             weston_pid=${'$'}!
             echo "${'$'}weston_pid" > /run/user/0/mt-weston.pid
             i=0
             while [ "${'$'}i" -lt 60 ]; do
                 if ! kill -0 "${'$'}weston_pid" 2>/dev/null; then
                     cat /tmp/mt-weston.log /tmp/mt-weston.stdout 2>/dev/null || true
+                    echo 'Weston exited during startup'
                     exit 1
                 fi
                 [ -S /run/user/0/wayland-0 ] && break
                 sleep 0.25
                 i=${'$'}((i + 1))
             done
-            if [ ! -S /run/user/0/wayland-0 ]; then
-                cat /tmp/mt-weston.log /tmp/mt-weston.stdout 2>/dev/null || true
-                echo 'Weston did not create its Wayland socket within 15 seconds'
-                exit 1
-            fi
+            test -S /run/user/0/wayland-0 || { cat /tmp/mt-weston.log /tmp/mt-weston.stdout 2>/dev/null || true; echo 'Weston did not create wayland-0'; exit 1; }
             i=0
-            while [ "${'$'}i" -lt 40 ]; do
-            xdisplay=${'$'}(cat /run/user/0/mt-xwayland-display)
-                if [ -n "${'$'}xdisplay" ]; then
-                    echo "${'$'}xdisplay" > /run/user/0/mt-xwayland-display
-                    break
+            xdisplay=''
+            while [ "${'$'}i" -lt 60 ]; do
+                xdisplay=${'$'}(sed -n 's/.*xserver listening on display \(:[0-9][0-9]*\).*/\1/p' /tmp/mt-weston.log 2>/dev/null | tail -n 1)
+                [ -n "${'$'}xdisplay" ] && break
+                if ! kill -0 "${'$'}weston_pid" 2>/dev/null; then
+                    cat /tmp/mt-weston.log /tmp/mt-weston.stdout 2>/dev/null || true
+                    echo 'Weston exited before Xwayland became ready'
+                    exit 1
                 fi
                 sleep 0.25
                 i=${'$'}((i + 1))
             done
-            if [ ! -s /run/user/0/mt-xwayland-display ]; then
-                cat /tmp/mt-weston.log /tmp/mt-weston.stdout 2>/dev/null || true
-                echo 'Weston started but Xwayland did not become ready'
-                exit 1
-            fi
-            xdisplay=${'$'}(cat /run/user/0/mt-xwayland-display)
+            [ -n "${'$'}xdisplay" ] || { cat /tmp/mt-weston.log /tmp/mt-weston.stdout 2>/dev/null || true; echo 'Xwayland did not publish its display'; exit 1; }
+            echo "${'$'}xdisplay" > /run/user/0/mt-xwayland-display
             i=0
             while [ "${'$'}i" -lt 40 ]; do
                 if xdpyinfo -display "${'$'}xdisplay" >/tmp/mt-xwayland-probe.log 2>&1; then break; fi
                 if ! kill -0 "${'$'}weston_pid" 2>/dev/null; then
                     cat /tmp/mt-weston.log /tmp/mt-weston.stdout 2>/dev/null || true
-                    echo 'Weston exited while validating Xwayland'
+                    echo 'Weston exited during Xwayland validation'
                     exit 1
                 fi
                 sleep 0.25
@@ -263,12 +257,12 @@ internal object LinuxDistroLauncher {
             done
             if ! xdpyinfo -display "${'$'}xdisplay" >/tmp/mt-xwayland-probe.log 2>&1; then
                 cat /tmp/mt-weston.log /tmp/mt-weston.stdout /tmp/mt-xwayland-probe.log 2>/dev/null || true
-                echo "Xwayland did not accept client connections on ${'$'}xdisplay"
+                echo "Xwayland did not accept clients on ${'$'}xdisplay"
                 exit 1
             fi
-            echo "Wayland compositor and Xwayland client connection are healthy (DISPLAY=${'$'}xdisplay)"
+            echo "Wayland socket and Xwayland client connection are ready (DISPLAY=${'$'}xdisplay; Weston PID=${'$'}weston_pid)"
         """.trimIndent()
-        return runCommand(id, command, 30, onOutput)
+        return runCommand(id, command, 60, onOutput)
     }
 
     fun stopWaylandCompositor(id: String): Pair<Int, String> {
