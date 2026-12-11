@@ -236,7 +236,7 @@ internal object LinuxDistroLauncher {
             fi
             i=0
             while [ "${'$'}i" -lt 40 ]; do
-                xdisplay=${'$'}(sed -n 's/.*xserver listening on display \(:[0-9][0-9]*\).*/\1/p' /tmp/mt-weston.log 2>/dev/null | tail -n 1)
+            xdisplay=${'$'}(cat /run/user/0/mt-xwayland-display)
                 if [ -n "${'$'}xdisplay" ]; then
                     echo "${'$'}xdisplay" > /run/user/0/mt-xwayland-display
                     break
