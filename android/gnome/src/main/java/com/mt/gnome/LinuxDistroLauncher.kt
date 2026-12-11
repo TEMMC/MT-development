@@ -422,13 +422,13 @@ internal object LinuxDistroLauncher {
             exec chroot "${'$'}R" /bin/sh -c 'export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; export HOME=/root USER=root LOGNAME=root DISPLAY=:0; unset WAYLAND_DISPLAY; exec /bin/sh -c "${'$'}1"' _ "${'$'}CMD"
         """.trimIndent()
 
-        val script = """
-            PATH=/system/bin:/system/xbin:/sbin:/data/adb/magisk:/vendor/bin:/product/bin:${'$'}PATH
-            export PATH
-            BB='$bbPath'
-            if [ ! -x "${'$'}BB" ]; then BB=$(command -v busybox) || exit 126; fi
-            exec unshare -m /system/bin/sh -c ${quote(inner)} _ "${'$'}BB" ${quote(rootPath)} ${quote(command)} ${quote(HOST_SOCKET_DIR)}
-        """.trimIndent()
+        val script = listOf(
+            "PATH=/system/bin:/system/xbin:/sbin:/data/adb/magisk:/vendor/bin:/product/bin:\$PATH",
+            "export PATH",
+            "BB='$bbPath'",
+            "if [ ! -x \"\$BB\" ]; then BB=\$(command -v busybox) || exit 126; fi",
+            "exec unshare -m /system/bin/sh -c ${quote(inner)} _ \"\$BB\" ${quote(rootPath)} ${quote(command)} ${quote(HOST_SOCKET_DIR)}"
+        ).joinToString("\n")
 
         return try {
             val suPath = resolveSu()
