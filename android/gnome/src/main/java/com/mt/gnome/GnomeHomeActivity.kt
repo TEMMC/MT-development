@@ -642,6 +642,7 @@ class GnomeHomeActivity : Activity() {
         val identity = (app.name + " " + app.desktopId).lowercase(Locale.ROOT)
         fun has(vararg values: String) = values.any { categories.contains(it) || identity.contains(it) }
         return when {
+            categories.contains("terminalemulator") || categories.contains("terminal") -> "Command Line"
             has("information-gathering", "information_gathering", "information gathering", "reconnaissance", "01-") -> "Information Gathering"
             has("vulnerability-analysis", "vulnerability_analysis", "vulnerability analysis", "02-") -> "Vulnerability Analysis"
             has("web-application-analysis", "web_application_analysis", "web application analysis", "03-") -> "Web Application Analysis"
