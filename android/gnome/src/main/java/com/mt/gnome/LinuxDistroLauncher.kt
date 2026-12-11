@@ -249,7 +249,24 @@ internal object LinuxDistroLauncher {
                 echo 'Weston started but Xwayland did not become ready'
                 exit 1
             fi
-            xdisplay=${'            tail -n 12 /tmp/mt-weston.log 2>/dev/null || true
+            xdisplay=${'$'}(cat /run/user/0/mt-xwayland-display)
+            i=0
+            while [ "${'$'}i" -lt 40 ]; do
+                if xdpyinfo -display "${'$'}xdisplay" >/tmp/mt-xwayland-probe.log 2>&1; then break; fi
+                if ! kill -0 "${'$'}weston_pid" 2>/dev/null; then
+                    cat /tmp/mt-weston.log /tmp/mt-weston.stdout 2>/dev/null || true
+                    echo 'Weston exited while validating Xwayland'
+                    exit 1
+                fi
+                sleep 0.25
+                i=${'$'}((i + 1))
+            done
+            if ! xdpyinfo -display "${'$'}xdisplay" >/tmp/mt-xwayland-probe.log 2>&1; then
+                cat /tmp/mt-weston.log /tmp/mt-weston.stdout /tmp/mt-xwayland-probe.log 2>/dev/null || true
+                echo "Xwayland did not accept client connections on ${'$'}xdisplay"
+                exit 1
+            fi
+            echo "Wayland compositor and Xwayland client connection are healthy (DISPLAY=${'$'}xdisplay)"
         """.trimIndent()
         return runCommand(id, command, 30, onOutput)
     }
