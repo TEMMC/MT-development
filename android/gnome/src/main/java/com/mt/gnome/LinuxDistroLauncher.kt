@@ -309,7 +309,11 @@ internal object LinuxDistroLauncher {
             test -S /run/user/0/wayland-0 || { echo 'Wayland socket is missing'; exit 1; }
             test -f /run/user/0/mt-weston.pid || { echo 'Weston PID file is missing'; exit 1; }
             test -s /run/user/0/mt-xwayland-display || { echo 'Xwayland display is missing'; exit 1; }
-            pid=${'        """.trimIndent()
+            pid=${'$'}(cat /run/user/0/mt-weston.pid)
+            case "${'$'}pid" in ''|*[!0-9]*) echo 'Weston PID file is invalid'; exit 1 ;; esac
+            kill -0 "${'$'}pid" 2>/dev/null || { echo 'Weston compositor process is not running'; exit 1; }
+            echo "Wayland compositor is healthy (Weston PID ${'$'}pid)"
+        """.trimIndent()
         return runCommand(id, command, 15)
     }
 
