@@ -676,6 +676,117 @@ class GnomeHomeActivity : Activity() {
         return result.sortedWith(compareBy<AppMenuEntry> { it.category }.thenBy { it.name.lowercase(Locale.ROOT) })
     }
 
+
+    private data class DesktopFileShortcut(val uri: String, val label: String, val mime: String)
+
+    private fun showAddToDesktopMenu() {
+        AlertDialog.Builder(this).setTitle("Add to desktop")
+            .setItems(arrayOf("Choose any file (PDF, document, image, video…)", "Add Android or Linux application")) { _, which ->
+                if (which == 0) {
+                    val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                        type = "*/*"
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                    }
+                    try { startActivityForResult(picker, 4103) } catch (_: Exception) { toast("No file picker is available") }
+                } else showApplicationDrawer()
+            }.show()
+    }
+
+    private fun addFileShortcut(uri: Uri) {
+        val name = try {
+            contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+                if (it.moveToFirst()) it.getString(0) else null
+            }
+        } catch (_: Exception) { null } ?: uri.lastPathSegment ?: "File"
+        val mime = contentResolver.getType(uri) ?: "*/*"
+        val items = loadFileShortcuts().filterNot { it.uri == uri.toString() } + DesktopFileShortcut(uri.toString(), name, mime)
+        val json = JSONArray()
+        items.forEach { json.put(JSONObject().put("uri", it.uri).put("label", it.label).put("mime", it.mime)) }
+        prefs.edit().putString(workspacePrefKey("file_shortcuts"), json.toString()).apply()
+        buildDesktop()
+        toast("$name added to this workspace")
+    }
+
+    private fun loadFileShortcuts(): List<DesktopFileShortcut> {
+        val raw = prefs.getString(workspacePrefKey("file_shortcuts"), null) ?: return emptyList()
+        return try {
+            val json = JSONArray(raw)
+            (0 until json.length()).mapNotNull { index ->
+                val item = json.optJSONObject(index) ?: return@mapNotNull null
+                val uri = item.optString("uri")
+                if (uri.isBlank()) null else DesktopFileShortcut(uri, item.optString("label", "File"), item.optString("mime", "*/*"))
+            }
+        } catch (_: Exception) { emptyList() }
+    }
+
+    private fun addFileDesktopIcon(grid: GridLayout, file: DesktopFileShortcut) {
+        val uri = Uri.parse(file.uri)
+        val cell = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(4), dp(8), dp(4), dp(7))
+            background = rounded(Color.argb(45, 225, 232, 255), 12)
+            setOnClickListener {
+                val view = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, file.mime)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                try { startActivity(Intent.createChooser(view, "Open " + file.label)) }
+                catch (_: Exception) { toast("No application can open " + file.label) }
+            }
+            setOnLongClickListener {
+                AlertDialog.Builder(this@GnomeHomeActivity).setTitle(file.label)
+                    .setItems(arrayOf("Open", "Remove from desktop")) { _, which ->
+                        if (which == 0) performClick() else {
+                            val keep = loadFileShortcuts().filterNot { it.uri == file.uri }
+                            val json = JSONArray()
+                            keep.forEach { json.put(JSONObject().put("uri", it.uri).put("label", it.label).put("mime", it.mime)) }
+                            prefs.edit().putString(workspacePrefKey("file_shortcuts"), json.toString()).apply()
+                            buildDesktop()
+                        }
+                    }.show()
+                true
+            }
+        }
+        val glyph = when {
+            file.mime == "application/pdf" -> "PDF"
+            file.mime.startsWith("image/") -> "▧"
+            file.mime.startsWith("video/") -> "▶"
+            file.mime.startsWith("audio/") -> "♫"
+            else -> "▤"
+        }
+        cell.addView(label(glyph, 27, Color.WHITE, true).apply { gravity = Gravity.CENTER },
+            LinearLayout.LayoutParams(dp(48), dp(48)))
+        if (prefs.getBoolean("desktop_icon_labels", true)) {
+            cell.addView(label(file.label, 9, Color.WHITE, true).apply {
+                gravity = Gravity.CENTER
+                maxLines = 2
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            }, LinearLayout.LayoutParams(-1, dp(32)))
+        }
+        grid.addView(cell, GridLayout.LayoutParams().apply {
+            width = dp(92); height = dp(94)
+            columnSpec = GridLayout.spec(GridLayout.UNDEFINED)
+            setMargins(dp(4), dp(4), dp(4), dp(4))
+        })
+    }
+
+    private fun pinDock(entry: AppMenuEntry) {
+        val pins = (prefs.getStringSet("dock_pinned_apps", emptySet()) ?: emptySet()).toMutableSet()
+        pins.add(entry.key)
+        prefs.edit().putStringSet("dock_pinned_apps", pins).apply()
+        buildDesktop()
+        toast(entry.name + " pinned to bottom bar")
+    }
+
+    private fun unpinDock(key: String) {
+        val pins = (prefs.getStringSet("dock_pinned_apps", emptySet()) ?: emptySet()).toMutableSet()
+        pins.remove(key)
+        prefs.edit().putStringSet("dock_pinned_apps", pins).apply()
+        buildDesktop()
+    }
+
     private fun addShortcut(entry: AppMenuEntry) {
         val shortcuts = (prefs.getStringSet(workspacePrefKey("desktop_shortcuts"), emptySet()) ?: emptySet()).toMutableSet()
         shortcuts.add(entry.key)
