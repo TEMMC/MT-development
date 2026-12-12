@@ -91,15 +91,15 @@ class LinuxDisplayHostActivity : Activity() {
         // One-time migration: older builds could persist Weston as the implicit
         // default. Reset that legacy choice to the bundled upstream Termux:X11
         // server; Wayland remains available only after the user explicitly selects it.
-        if (backendPrefs.getInt(KEY_BACKEND_PREFS_VERSION, 0) < 1) {
-            backendPrefs.edit()
-                .putString(KEY_BACKEND, BACKEND_X11)
-                .putBoolean(KEY_BACKEND_EXPLICIT, false)
-                .putInt(KEY_BACKEND_PREFS_VERSION, 1)
-                .apply()
+        if (backendPrefs.getInt(KEY_BACKEND_PREFS_VERSION, 0) < 2) {
+            backendPrefs.edit().apply {
+                if (!backendPrefs.getBoolean(KEY_BACKEND_EXPLICIT, false)) {
+                    putString(KEY_BACKEND, BACKEND_WAYLAND)
+                }
+                putInt(KEY_BACKEND_PREFS_VERSION, 2)
+            }
         }
-        waylandPrimary = backendPrefs.getBoolean(KEY_BACKEND_EXPLICIT, false) &&
-            backendPrefs.getString(KEY_BACKEND, BACKEND_X11) == BACKEND_WAYLAND
+        waylandPrimary = backendPrefs.getString(KEY_BACKEND, BACKEND_WAYLAND) == BACKEND_WAYLAND
 
         MainActivity.getInstance().initLorieView(this)
         display = MainActivity.getInstance().getLorieView()
