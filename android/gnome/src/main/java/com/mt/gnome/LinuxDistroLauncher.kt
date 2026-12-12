@@ -27,6 +27,14 @@ internal object LinuxDistroLauncher {
     fun launchGnomeTerminal(id: String): Pair<Int, String> {
         val command = """
             set -e
+            export DEBIAN_FRONTEND=noninteractive
+            export TMPDIR=/tmp TMP=/tmp TEMP=/tmp
+            mkdir -p /tmp
+            chmod 1777 /tmp
+            # Repair packages left half-configured by an earlier chroot run.
+            if command -v dpkg >/dev/null 2>&1; then
+                dpkg --configure -a
+            fi
             ${displayEnvironment()}
             command -v xterm >/dev/null 2>&1 || { echo 'xterm is not installed'; exit 127; }
             nohup env DISPLAY=:0 GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb xterm -title 'MT-Desk Linux Terminal' -fa Monospace -fs 12 -e /bin/sh -l >/tmp/mt-desk-terminal.log 2>&1 </dev/null &
@@ -51,7 +59,7 @@ internal object LinuxDistroLauncher {
     fun ensureGraphicsPackages(id: String, wayland: Boolean, onOutput: (String) -> Unit = {}): Pair<Int, String> {
         val required = if (wayland) "weston Xwayland openbox tint2 xterm xdpyinfo xsetroot gtk-launch" else "openbox tint2 xterm xdpyinfo xsetroot gtk-launch"
         val packageCommand = when (id) {
-            "debian", "ubuntu", "kali" -> "apt_retry update && apt_retry install -y --no-install-recommends " + (if (wayland) "weston xwayland xkb-data x11-utils x11-xserver-utils openbox tint2 xterm dbus-daemon libgtk-3-bin cmatrix sl htop" else "x11-utils x11-xserver-utils openbox tint2 xterm libgtk-3-bin cmatrix sl htop")
+            "debian", "ubuntu", "kali" -> "apt_retry update && apt_retry install -y --no-install-recommends " + (if (wayland) "weston xwayland xkb-data x11-utils x11-xserver-utils openbox tint2 xterm gnome-terminal dbus-daemon libgtk-3-bin python3 cmatrix sl htop" else "x11-utils x11-xserver-utils openbox tint2 xterm gnome-terminal libgtk-3-bin python3 cmatrix sl htop")
             "alpine" -> "apk update && apk add " + (if (wayland) "weston xwayland xkeyboard-config xdpyinfo xsetroot openbox tint2 xterm dbus gtk+3 cmatrix sl htop" else "xdpyinfo xsetroot openbox tint2 xterm gtk+3 cmatrix sl htop")
             "arch" -> "pacman -Sy --noconfirm " + (if (wayland) "weston xorg-xwayland xkeyboard-config xorg-xdpyinfo xorg-xsetroot openbox tint2 xterm dbus gtk3 cmatrix sl htop" else "xorg-xdpyinfo xorg-xsetroot openbox tint2 xterm gtk3 cmatrix sl htop")
             "fedora", "rocky" -> "dnf install -y " + (if (wayland) "weston xorg-x11-server-Xwayland xkeyboard-config xorg-x11-utils xsetroot openbox tint2 xterm dbus-daemon gtk3 cmatrix sl htop" else "xorg-x11-utils xsetroot openbox tint2 xterm gtk3 cmatrix sl htop")
@@ -400,6 +408,7 @@ internal object LinuxDistroLauncher {
             test -S "${'$'}HOST_SOCKET_DIR/X0" || { echo "Host X11 socket is not a Unix socket: ${'$'}HOST_SOCKET_DIR/X0"; exit 125; }
 
             mkdir -p "${'$'}R/dev" "${'$'}R/proc" "${'$'}R/sys" "${'$'}R/run" "${'$'}R/tmp"
+            chmod 1777 "${'$' }R/tmp"
             "${'$'}BB" mount -t tmpfs -o mode=755,nosuid tmpfs "${'$'}R/dev"
             for spec in "null 1 3" "zero 1 5" "full 1 7" "random 1 8" "urandom 1 9" "tty 5 0"; do
                 set -- ${'$'}spec
@@ -423,7 +432,7 @@ internal object LinuxDistroLauncher {
             "${'$'}BB" mount --bind "${'$'}HOST_SOCKET_DIR" "${'$'}R/tmp/.X11-unix"
             test -S "${'$'}R/tmp/.X11-unix/X0" || { echo "X11 socket did not appear inside Linux rootfs"; exit 125; }
 
-            exec chroot "${'$'}R" /bin/sh -c 'export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; export HOME=/root USER=root LOGNAME=root DISPLAY=:0; unset WAYLAND_DISPLAY; exec /bin/sh -c "${'$'}1"' _ "${'$'}CMD"
+            exec chroot "${'$' }R" /usr/bin/env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin HOME=/root USER=root LOGNAME=root DISPLAY=:0 TMPDIR=/tmp TMP=/tmp TEMP=/tmp DEBIAN_FRONTEND=noninteractive /bin/sh -c 'unset WAYLAND_DISPLAY; exec /bin/sh -c "${'$' }1"' _ "${'$' }CMD"
         """.trimIndent()
 
         val script = listOf(
