@@ -97,7 +97,7 @@ class LinuxDisplayHostActivity : Activity() {
                     putString(KEY_BACKEND, BACKEND_WAYLAND)
                 }
                 putInt(KEY_BACKEND_PREFS_VERSION, 2)
-            }
+            }.apply()
         }
         waylandPrimary = backendPrefs.getString(KEY_BACKEND, BACKEND_WAYLAND) == BACKEND_WAYLAND
 
