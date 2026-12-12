@@ -144,8 +144,8 @@ class GnomeHomeActivity : Activity() {
             "refresh-linux" -> refreshLinuxApps(force = true)
             "workspace" -> {
                 val number = argument.toIntOrNull()
-                if (number in 1..4) {
-                    activeWorkspace = number!!
+                if (number != null && number in 1..4) {
+                    activeWorkspace = number
                     prefs.edit().putInt("active_workspace", activeWorkspace).apply()
                     wallpaperName = prefs.getString(workspacePrefKey("wallpaper"), "Aurora") ?: "Aurora"
                     buildDesktop()
