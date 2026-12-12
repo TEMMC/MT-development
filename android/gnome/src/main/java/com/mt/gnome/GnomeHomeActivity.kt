@@ -119,6 +119,45 @@ class GnomeHomeActivity : Activity() {
         updateRootStatus()
         showFirstRunSetupIfNeeded()
         if (intent.getBooleanExtra("open_settings", false)) desktop.post { showAppearance() }
+        desktop.post { handleTerminalControlIntent(intent) }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (::desktop.isInitialized) desktop.post { handleTerminalControlIntent(intent) }
+    }
+
+    private fun handleTerminalControlIntent(source: Intent) {
+        val command = source.getStringExtra("mt_desk_command")?.trim()?.lowercase(Locale.ROOT) ?: return
+        val argument = source.getStringExtra("mt_desk_argument")?.trim().orEmpty()
+        when (command) {
+            "help" -> AlertDialog.Builder(this).setTitle("MT-Desk terminal commands")
+                .setMessage("mtdesk settings | apps | files | terminal | tools | workspaces | refresh-linux | workspace 1-4 | lock")
+                .setPositiveButton("OK", null).show()
+            "settings" -> showAppearance()
+            "apps" -> showApplicationDrawer()
+            "files" -> openInternalWindow(FileManagerActivity::class.java)
+            "terminal" -> openTerminalWindow()
+            "tools" -> openInternalWindow(DesktopToolsActivity::class.java)
+            "workspaces" -> showWorkspaceSwitcher()
+            "refresh-linux" -> refreshLinuxApps(force = true)
+            "workspace" -> {
+                val number = argument.toIntOrNull()
+                if (number in 1..4) {
+                    activeWorkspace = number!!
+                    prefs.edit().putInt("active_workspace", activeWorkspace).apply()
+                    wallpaperName = prefs.getString(workspacePrefKey("wallpaper"), "Aurora") ?: "Aurora"
+                    buildDesktop()
+                    toast("Workspace " + activeWorkspace + " selected")
+                } else toast("Usage: mtdesk workspace 1-4")
+            }
+            "lock" -> {
+                prefs.edit().putBoolean(LockSecurityActivity.KEY_SESSION_UNLOCKED, false).apply()
+                startActivity(Intent(this, LockSecurityActivity::class.java).putExtra(LockSecurityActivity.EXTRA_LOCKED, true))
+            }
+            else -> toast("Unknown MT-Desk command. Run: mtdesk help")
+        }
     }
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
