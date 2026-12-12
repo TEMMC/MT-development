@@ -1515,6 +1515,30 @@ class GnomeHomeActivity : Activity() {
             page("Terminal","Terminal appearance and behaviour")
             item("Default distribution",prefs.getString("active_distro","Select when opening") ?: "Select when opening") { toast("Choose the active distribution in DISTROS") }
         }
+        navItem("Linux Display") {
+            val backend = prefs.getString("linux_display_backend", "wayland") ?: "wayland"
+            page("Linux Display method", "Choose the graphics protocol used by Linux applications. Wayland runs through Weston with Xwayland compatibility; X11 fallback launches applications directly on the Android-hosted X11 display.")
+            item(if (backend == "wayland") "●  Wayland — SELECTED" else "○  Wayland",
+                "Preferred modern display method. Supports native Wayland applications and legacy X11 applications through Xwayland.") {
+                prefs.edit()
+                    .putString("linux_display_backend", "wayland")
+                    .putBoolean("linux_display_backend_explicit", true)
+                    .apply()
+                toast("Wayland selected. Close existing Linux windows and open an app again to apply.")
+                dialog.dismiss()
+                showAppearance()
+            }
+            item(if (backend == "x11") "●  X11 fallback — SELECTED" else "○  X11 fallback",
+                "Compatibility mode. Bypasses Weston and opens Linux applications directly through the Android X11 display.") {
+                prefs.edit()
+                    .putString("linux_display_backend", "x11")
+                    .putBoolean("linux_display_backend_explicit", true)
+                    .apply()
+                toast("X11 fallback selected. Close existing Linux windows and open an app again to apply.")
+                dialog.dismiss()
+                showAppearance()
+            }
+        }
         navItem("Display") {
             page("Display","Screen configuration, desktop density and layout")
             item("Desktop grid columns", "Current: ${prefs.getInt("desktop_columns", if (resources.configuration.screenWidthDp >= 700) 6 else 4)} columns · choose how tightly app shortcuts are arranged") {
