@@ -338,11 +338,17 @@ internal object LinuxDistroLauncher {
             export QT_QPA_PLATFORM='wayland;xcb'
             export SDL_VIDEODRIVER=wayland,x11
             export DISPLAY=${'$'}(cat /run/user/0/mt-xwayland-display)
-            command -v gtk-launch >/dev/null 2>&1 || { echo 'gtk-launch is not installed'; exit 127; }
-            if command -v dbus-run-session >/dev/null 2>&1; then
-                nohup dbus-run-session -- gtk-launch '$safe' >/tmp/mt-desk-wayland-app.log 2>&1 </dev/null &
+            if [ "${terminal}" = "true" ]; then
+                [ -n "${cleanExec}" ] || { echo 'Terminal application has no executable command'; exit 2; }
+                command -v xterm >/dev/null 2>&1 || { echo 'xterm is not installed for Xwayland terminal windows'; exit 127; }
+                nohup env DISPLAY=${'$'}DISPLAY GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb SDL_VIDEODRIVER=x11 xterm -title 'MT-Desk Linux terminal' -e /bin/sh -lc ${quote(terminalCommand)} >/tmp/mt-desk-wayland-app.log 2>&1 </dev/null &
             else
-                nohup gtk-launch '$safe' >/tmp/mt-desk-wayland-app.log 2>&1 </dev/null &
+                command -v gtk-launch >/dev/null 2>&1 || { echo 'gtk-launch is not installed'; exit 127; }
+                if command -v dbus-run-session >/dev/null 2>&1; then
+                    nohup dbus-run-session -- gtk-launch '${safe}' >/tmp/mt-desk-wayland-app.log 2>&1 </dev/null &
+                else
+                    nohup gtk-launch '${safe}' >/tmp/mt-desk-wayland-app.log 2>&1 </dev/null &
+                fi
             fi
             launch_pid=${'$'}!
             sleep 1
