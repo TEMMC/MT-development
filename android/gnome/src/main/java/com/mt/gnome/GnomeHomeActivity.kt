@@ -493,13 +493,6 @@ class GnomeHomeActivity : Activity() {
                 "case \"\$T\" in xterm) N='XTerm';; xfce4-terminal) N='XFCE Terminal';; gnome-terminal) N='GNOME Terminal';; kgx) N='GNOME Console';; kitty) N='Kitty';; alacritty) N='Alacritty';; konsole) N='Konsole';; lxterminal) N='LXTerminal';; mate-terminal) N='MATE Terminal';; tilix) N='Tilix';; esac; " +
                 "cat > \"\$R/usr/local/share/applications/mt-terminal-\$T.desktop\" <<EOF\n[Desktop Entry]\nType=Application\nName=\$N\nExec=\$T\nIcon=utilities-terminal\nCategories=System;TerminalEmulator;\nTerminal=false\nEOF\n" +
                 "done; " +
-                // Expose installed terminal/CLI tools as ordinary launchable menu entries.
-                // Each entry opens in xterm, so curses/full-screen programs get a real TTY.
-                "for T in cmatrix sl htop btop top nano vim vi less more tmux screen ranger mc ncdu nmon neofetch fastfetch irssi mutt lynx w3m python python3 ipython pypy3 node ruby lua git; do " +
-                "chroot \"\$R\" /bin/sh -c 'command -v \"\$1\" >/dev/null 2>&1' _ \"\$T\" || continue; " +
-                "case \"\$T\" in cmatrix) N='CMatrix';; htop) N='htop';; btop) N='btop';; top) N='System Monitor (top)';; nano) N='Nano';; vim) N='Vim';; vi) N='Vi';; less) N='Less';; more) N='More';; tmux) N='tmux';; screen) N='GNU Screen';; ranger) N='Ranger';; mc) N='Midnight Commander';; ncdu) N='NCurses Disk Usage';; nmon) N='nmon';; neofetch) N='Neofetch';; fastfetch) N='Fastfetch';; irssi) N='Irssi';; mutt) N='Mutt';; lynx) N='Lynx';; w3m) N='w3m';; python3) N='Python 3';; ipython) N='IPython';; node) N='Node.js REPL';; ruby) N='Ruby';; lua) N='Lua';; git) N='Git shell';; esac; " +
-                "cat > \"\$R/usr/local/share/applications/mt-cli-\$T.desktop\" <<EOF\n[Desktop Entry]\nType=Application\nName=\$N (Terminal)\nExec=xterm -title '\$N' -e \$T\nIcon=utilities-terminal\nCategories=System;TerminalEmulator;Development;\nTerminal=false\nEOF\n" +
-                "done; " +
                 "LIST=\"\$R/tmp/mt-desk-app-scan.list\"; mkdir -p \"\$R/tmp\"; : > \"\$LIST\"; " +
                 "for P in \"\$R/usr/share/applications\" \"\$R/usr/local/share/applications\" \"\$R/root/.local/share/applications\"; do " +
                 "[ -d \"\$P\" ] || continue; find \"\$P\" -type f -name '*.desktop' 2>/dev/null >> \"\$LIST\"; done; " +
