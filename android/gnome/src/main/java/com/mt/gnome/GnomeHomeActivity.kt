@@ -495,7 +495,7 @@ class GnomeHomeActivity : Activity() {
                 "done; " +
                 // Expose installed terminal/CLI tools as ordinary launchable menu entries.
                 // Each entry opens in xterm, so curses/full-screen programs get a real TTY.
-                "for T in cmatrix htop btop top htop nano vim vi less more tmux screen ranger mc ncdu nmon neofetch fastfetch irssi mutt lynx w3m python3 ipython node ruby lua git; do " +
+                "for T in cmatrix sl htop btop top nano vim vi less more tmux screen ranger mc ncdu nmon neofetch fastfetch irssi mutt lynx w3m python python3 ipython pypy3 node ruby lua git; do " +
                 "chroot \"\$R\" /bin/sh -c 'command -v \"\$1\" >/dev/null 2>&1' _ \"\$T\" || continue; " +
                 "case \"\$T\" in cmatrix) N='CMatrix';; htop) N='htop';; btop) N='btop';; top) N='System Monitor (top)';; nano) N='Nano';; vim) N='Vim';; vi) N='Vi';; less) N='Less';; more) N='More';; tmux) N='tmux';; screen) N='GNU Screen';; ranger) N='Ranger';; mc) N='Midnight Commander';; ncdu) N='NCurses Disk Usage';; nmon) N='nmon';; neofetch) N='Neofetch';; fastfetch) N='Fastfetch';; irssi) N='Irssi';; mutt) N='Mutt';; lynx) N='Lynx';; w3m) N='w3m';; python3) N='Python 3';; ipython) N='IPython';; node) N='Node.js REPL';; ruby) N='Ruby';; lua) N='Lua';; git) N='Git shell';; esac; " +
                 "cat > \"\$R/usr/local/share/applications/mt-cli-\$T.desktop\" <<EOF\n[Desktop Entry]\nType=Application\nName=\$N (Terminal)\nExec=xterm -title '\$N' -e \$T\nIcon=utilities-terminal\nCategories=System;TerminalEmulator;Development;\nTerminal=false\nEOF\n" +
@@ -529,9 +529,9 @@ class GnomeHomeActivity : Activity() {
                 // Also expose useful interactive CLI programs as launchable menu
                 // entries. They are opened in a managed xterm window, not executed
                 // invisibly in the background.
-                "for T in cmatrix sl htop btop top bashtop bpytop neofetch fastfetch ncdu ranger nnn mc nano vim nvim less tty-clock cava; do " +
+                "for T in cmatrix sl htop btop top bashtop bpytop neofetch fastfetch ncdu ranger nnn mc nano vim nvim less tty-clock cava python python3 ipython pypy3 node ruby lua; do " +
                 "chroot \"\$R\" /bin/sh -c 'command -v \"\$1\" >/dev/null 2>&1' _ \"\$T\" || continue; " +
-                "case \"\$T\" in cmatrix) N='CMatrix';; sl) N='Steam Locomotive (sl)';; htop) N='htop';; btop) N='btop';; top) N='System Monitor (top)';; bashtop) N='BashTop';; bpytop) N='Bpytop';; neofetch) N='Neofetch';; fastfetch) N='Fastfetch';; ncdu) N='NCurses Disk Usage';; ranger) N='Ranger File Manager';; nnn) N='nnn File Manager';; mc) N='Midnight Commander';; nano) N='Nano Editor';; vim) N='Vim Editor';; nvim) N='Neovim';; less) N='Pager (less)';; tty-clock) N='Terminal Clock';; cava) N='Cava Audio Visualizer';; esac; " +
+                "case \"\$T\" in cmatrix) N='CMatrix';; sl) N='Steam Locomotive (sl)';; python) N='Python';; python3) N='Python 3';; ipython) N='IPython';; pypy3) N='PyPy 3';; node) N='Node.js REPL';; ruby) N='Ruby';; lua) N='Lua';; htop) N='htop';; btop) N='btop';; top) N='System Monitor (top)';; bashtop) N='BashTop';; bpytop) N='Bpytop';; neofetch) N='Neofetch';; fastfetch) N='Fastfetch';; ncdu) N='NCurses Disk Usage';; ranger) N='Ranger File Manager';; nnn) N='nnn File Manager';; mc) N='Midnight Commander';; nano) N='Nano Editor';; vim) N='Vim Editor';; nvim) N='Neovim';; less) N='Pager (less)';; tty-clock) N='Terminal Clock';; cava) N='Cava Audio Visualizer';; esac; " +
                 "printf '%s\\t%s\\t%s\\t%s\\t%s\\t%s\\ttrue\\n' \"\$D\" \"\$N\" \"cli-\$T\" \"\$T\" 'TerminalEmulator;System;' ''; " +
                 "done; rm -f \"\$LIST\"; done"
             val result = RootWindowBridge(this).runRoot(script)
