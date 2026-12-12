@@ -351,7 +351,7 @@ class GnomeHomeActivity : Activity() {
             }
         }
         val scroller = ScrollView(this).apply { overScrollMode = View.OVER_SCROLL_NEVER; addView(appGrid) }
-        if (shortcuts.isEmpty() && (!showLinuxApps || linuxApps.isEmpty())) {
+        if (shortcuts.isEmpty() && loadFileShortcuts().isEmpty() && (!showLinuxApps || linuxApps.isEmpty())) {
             surface.addView(label("Your desktop is clean. Open Applications and choose “Add to desktop” to place shortcuts here.",
                 12, Color.WHITE).apply { gravity = Gravity.CENTER; setPadding(dp(20), dp(18), dp(20), dp(18)) })
         } else {
