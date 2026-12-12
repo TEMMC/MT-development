@@ -68,9 +68,12 @@ internal object LinuxDistroLauncher {
         val command = """
             set -e
             export DEBIAN_FRONTEND=noninteractive
-            export TMPDIR=/tmp TMP=/tmp TEMP=/tmp
-            mkdir -p /tmp
-            chmod 1777 /tmp
+            # Some Debian dictionaries-common builds retain this Android-host
+            # temporary path in their ispell autobuild configuration. The path is
+            # absolute inside the chroot, so create it there before dpkg runs.
+            mkdir -p /data/user/0/com.mt.desktop/files/tmp /tmp
+            chmod 1777 /data/user/0/com.mt.desktop/files/tmp /tmp
+            export TMPDIR=/data/user/0/com.mt.desktop/files/tmp TMP=/data/user/0/com.mt.desktop/files/tmp TEMP=/data/user/0/com.mt.desktop/files/tmp
             # Repair packages left half-configured by an earlier chroot run.
             if command -v dpkg >/dev/null 2>&1; then
                 dpkg --configure -a
