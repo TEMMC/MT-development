@@ -328,6 +328,8 @@ internal object LinuxDistroLauncher {
     fun launchDesktopEntryWayland(id: String, desktopId: String, terminal: Boolean = false, exec: String = ""): Pair<Int, String> {
         val safe = desktopId.replace(Regex("[^A-Za-z0-9_.-]"), "")
         if (safe.isBlank()) return Pair(2, "Invalid desktop entry identifier")
+        val cleanExec = exec.replace(Regex("%[fFuUdDnNickvm]"), "").replace("%%", "%").trim()
+        val terminalCommand = "exec " + cleanExec
         val command = """
             set -e
             test -S /run/user/0/wayland-0 || { echo 'Wayland compositor socket is unavailable'; exit 125; }
