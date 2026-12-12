@@ -187,6 +187,13 @@ class GnomeHomeActivity : Activity() {
                 buildDesktop(); toast("Selected wallpaper applied")
             } catch(e:Exception) { toast("Could not apply wallpaper: ${e.message}") }
         }
+        if (requestCode == 4103 && resultCode == RESULT_OK) {
+            val uri = data?.data ?: return
+            try {
+                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFileShortcut(uri)
+            } catch (e: Exception) { toast("Could not retain file access: ${e.message}") }
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -310,9 +317,9 @@ class GnomeHomeActivity : Activity() {
         val section = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         section.addView(label(prefs.getString(workspacePrefKey("name"), "Workspace $activeWorkspace") ?: "Workspace $activeWorkspace", 16, Color.WHITE, true), LinearLayout.LayoutParams(0, -2, 1f))
         section.addView(Button(this).apply {
-            text = "＋ Add to desktop"; isAllCaps = false; textSize = 10f
+            text = "＋ Add"; isAllCaps = false; textSize = 10f
             setTextColor(Color.WHITE); background = rounded(Color.argb(175, 36, 48, 68), 9)
-            setOnClickListener { showApplicationDrawer() }
+            setOnClickListener { showAddToDesktopMenu() }
         })
         surface.addView(section)
         val showAndroidApps = prefs.getBoolean("show_android_apps", true)
@@ -330,6 +337,7 @@ class GnomeHomeActivity : Activity() {
             val key = "linux:${app.distro}:${app.desktopId}"
             if (!hidden.contains(key)) addLinuxDesktopIcon(appGrid, app, key)
         }
+        loadFileShortcuts().forEach { addFileDesktopIcon(appGrid, it) }
         appGrid.setOnDragListener { _, event ->
             when (event.action) {
                 android.view.DragEvent.ACTION_DRAG_STARTED -> event.clipDescription?.label == "mt-desktop-app"
@@ -370,6 +378,17 @@ class GnomeHomeActivity : Activity() {
         )
         dockItems.forEach { (id, glyph, caption, action) ->
             if (prefs.getBoolean("dock_$id", true)) addDockButton(dock, glyph, caption, action)
+        }
+        val pinnedDock = prefs.getStringSet("dock_pinned_apps", emptySet()) ?: emptySet()
+        pinnedDock.forEach { key ->
+            val entry = applicationMenuEntries().firstOrNull { it.key == key }
+            if (entry != null) {
+                addDockButton(dock, if (entry.source == "Android") "◉" else "🐧", entry.name.take(10)) {
+                    entry.androidApp?.let { launchApp(it) }
+                    entry.linuxApp?.let { launchLinuxApp(it) }
+                }
+                dock.getChildAt(dock.childCount - 1)?.setOnLongClickListener { unpinDock(key); true }
+            }
         }
         desktop.addView(dock, LinearLayout.LayoutParams(-2, dp(62)).apply {
             gravity = Gravity.CENTER_HORIZONTAL
@@ -925,15 +944,24 @@ class GnomeHomeActivity : Activity() {
                     row.startDragAndDrop(clip, View.DragShadowBuilder(row), entry.key, 0)
                     true
                 }
-                val add = Button(this).apply {
+                val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                actions.addView(Button(this).apply {
                     text = "＋"
                     contentDescription = "Add ${entry.name} to desktop"
                     isAllCaps = false
                     setTextColor(Color.WHITE)
                     background = rounded(themeColors()[1], 8)
                     setOnClickListener { addShortcut(entry) }
-                }
-                row.addView(add, LinearLayout.LayoutParams(dp(42), dp(40)))
+                }, LinearLayout.LayoutParams(dp(38), dp(40)).apply { rightMargin = dp(3) })
+                actions.addView(Button(this).apply {
+                    text = "⌖"
+                    contentDescription = "Pin ${entry.name} to bottom bar"
+                    isAllCaps = false
+                    setTextColor(Color.WHITE)
+                    background = rounded(Color.rgb(55, 95, 82), 8)
+                    setOnClickListener { pinDock(entry) }
+                }, LinearLayout.LayoutParams(dp(38), dp(40)))
+                row.addView(actions)
                 appList.addView(row, LinearLayout.LayoutParams(-1, dp(58)).apply { bottomMargin = dp(5) })
             }
             if (filtered.size > visibleLimit) {
