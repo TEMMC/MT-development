@@ -909,6 +909,15 @@ class GnomeHomeActivity : Activity() {
         val appScroll = ScrollView(this).apply { addView(appList); isFillViewport = true }
         root.addView(appScroll, LinearLayout.LayoutParams(-1, 0, 1f))
         fun renderApps() {
+            // Always rebuild the drawer model from the current catalogue. The Linux
+            // scan may finish after the drawer was created, and a captured snapshot
+            // can otherwise leave the Linux tab showing a count but no rows.
+            entries = applicationMenuEntries()
+            val currentCategories = listOf("All") + entries
+                .filter { it.source.equals(selectedSource, ignoreCase = true) }
+                .map { it.category }.distinct().sorted()
+            if (selectedCategory !in currentCategories) selectedCategory = "All"
+            categories = currentCategories.toMutableList()
             sourceBar.removeAllViews()
             listOf("Android", "Linux").forEach { source ->
                 val sourceButton = Button(this).apply {
@@ -939,8 +948,11 @@ class GnomeHomeActivity : Activity() {
             }
             appList.removeAllViews()
             val term = searchBox.text.toString().trim().lowercase(Locale.ROOT)
-            val filtered = entries.filter { it.source == selectedSource && (selectedCategory == "All" || it.category == selectedCategory) &&
-                (term.isEmpty() || it.name.lowercase(Locale.ROOT).contains(term) || it.category.lowercase(Locale.ROOT).contains(term)) }
+            val filtered = entries.filter { it.source.equals(selectedSource, ignoreCase = true) &&
+                (selectedCategory == "All" || it.category == selectedCategory) &&
+                (term.isEmpty() || it.name.lowercase(Locale.ROOT).contains(term) ||
+                    it.category.lowercase(Locale.ROOT).contains(term) ||
+                    (it.linuxApp?.distro?.lowercase(Locale.ROOT)?.contains(term) == true)) }
             if (filtered.isEmpty()) appList.addView(label(if (linuxScanRunning && selectedSource == "Linux") "Scanning installed Linux applications…" else "No launchable applications found", 12, muted).apply { setPadding(dp(12), dp(18), dp(12), dp(18)) })
             filtered.take(visibleLimit).forEach { entry ->
                 val row = LinearLayout(this).apply {
