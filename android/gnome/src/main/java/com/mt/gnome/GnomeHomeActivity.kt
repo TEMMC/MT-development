@@ -547,7 +547,7 @@ class GnomeHomeActivity : Activity() {
                 "[ -x \"\$R/bin/sh\" ] || continue; D=\$(basename \"\$R\"); " +
                 "mkdir -p \"\$R/usr/local/share/applications\"; " +
                 "for T in xterm xfce4-terminal gnome-terminal kgx kitty alacritty konsole lxterminal mate-terminal tilix; do " +
-                "chroot \"\$R\" /bin/sh -c 'command -v \"\$1\" >/dev/null 2>&1' _ \"\$T\" || continue; " +
+                "chroot \"\$R\" /bin/sh -c 'PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; export PATH; command -v \"\$1\" >/dev/null 2>&1' _ \"\$T\" || continue; " +
                 "case \"\$T\" in xterm) N='XTerm';; xfce4-terminal) N='XFCE Terminal';; gnome-terminal) N='GNOME Terminal';; kgx) N='GNOME Console';; kitty) N='Kitty';; alacritty) N='Alacritty';; konsole) N='Konsole';; lxterminal) N='LXTerminal';; mate-terminal) N='MATE Terminal';; tilix) N='Tilix';; esac; " +
                 "cat > \"\$R/usr/local/share/applications/mt-terminal-\$T.desktop\" <<EOF\n[Desktop Entry]\nType=Application\nName=\$N\nExec=\$T\nIcon=utilities-terminal\nCategories=System;TerminalEmulator;\nTerminal=false\nEOF\n" +
                 "done; " +
@@ -565,10 +565,10 @@ class GnomeHomeActivity : Activity() {
                 "H=\$(awk -F= '/^(NoDisplay|Hidden)=/{v=tolower(\$2);if(v==\"true\"||v==\"1\")print \"yes\"}' \"\$F\" | head -n1); " +
                 "DB=\$(awk -F= 'tolower(\$1)==\"dbusactivatable\"{print tolower(\$2);exit}' \"\$F\"); " +
                 "[ -n \"\$N\" ] && [ -z \"\$H\" ] || continue; " +
-                "if [ -n \"\$TRY\" ]; then chroot \"\$R\" /bin/sh -c 'command -v \"\$1\" >/dev/null 2>&1' _ \"\$TRY\" || continue; fi; " +
+                "if [ -n \"\$TRY\" ]; then chroot \"\$R\" /bin/sh -c 'PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; export PATH; command -v \"\$1\" >/dev/null 2>&1' _ \"\$TRY\" || continue; fi; " +
                 "if [ -n \"\$E\" ]; then set -- \$E; BIN=\$1; " +
                 "if [ \"\$BIN\" = env ]; then shift; while [ \"\$#\" -gt 0 ]; do case \"\$1\" in *=*) shift;; *) break;; esac; done; BIN=\$1; fi; " +
-                "[ -n \"\$BIN\" ] || continue; chroot \"\$R\" /bin/sh -c 'command -v \"\$1\" >/dev/null 2>&1' _ \"\$BIN\" || continue; " +
+                "[ -n \"\$BIN\" ] || continue; chroot \"\$R\" /bin/sh -c 'PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; export PATH; command -v \"\$1\" >/dev/null 2>&1' _ \"\$BIN\" || continue; " +
                 "elif [ \"\$DB\" != true ] || ! chroot \"\$R\" /bin/sh -c 'command -v gtk-launch >/dev/null 2>&1'; then continue; fi; " +
                 "if [ \"\$T\" = true ]; then chroot \"\$R\" /bin/sh -c 'command -v xterm >/dev/null 2>&1 || command -v gnome-terminal >/dev/null 2>&1' || continue; fi; " +
                 "ICONFILE=\"\"; case \"\$I\" in /*) [ -f \"\$R\$I\" ] && ICONFILE=\"\$R\$I\";; ?*) " +
@@ -581,7 +581,7 @@ class GnomeHomeActivity : Activity() {
                 // entries. They are opened in a managed xterm window, not executed
                 // invisibly in the background.
                 "for T in cmatrix sl htop btop top bashtop bpytop neofetch fastfetch ncdu ranger nnn mc nano vim nvim less tty-clock cava python python3 ipython pypy3 node ruby lua; do " +
-                "chroot \"\$R\" /bin/sh -c 'command -v \"\$1\" >/dev/null 2>&1' _ \"\$T\" || continue; " +
+                "chroot \"\$R\" /bin/sh -c 'PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; export PATH; command -v \"\$1\" >/dev/null 2>&1' _ \"\$T\" || continue; " +
                 "case \"\$T\" in cmatrix) N='CMatrix';; sl) N='Steam Locomotive (sl)';; python) N='Python';; python3) N='Python 3';; ipython) N='IPython';; pypy3) N='PyPy 3';; node) N='Node.js REPL';; ruby) N='Ruby';; lua) N='Lua';; htop) N='htop';; btop) N='btop';; top) N='System Monitor (top)';; bashtop) N='BashTop';; bpytop) N='Bpytop';; neofetch) N='Neofetch';; fastfetch) N='Fastfetch';; ncdu) N='NCurses Disk Usage';; ranger) N='Ranger File Manager';; nnn) N='nnn File Manager';; mc) N='Midnight Commander';; nano) N='Nano Editor';; vim) N='Vim Editor';; nvim) N='Neovim';; less) N='Pager (less)';; tty-clock) N='Terminal Clock';; cava) N='Cava Audio Visualizer';; esac; " +
                 "printf '%s\\t%s\\t%s\\t%s\\t%s\\t%s\\ttrue\\n' \"\$D\" \"\$N\" \"cli-\$T\" \"\$T\" 'TerminalEmulator;System;' ''; " +
                 "done; rm -f \"\$LIST\"; done"
