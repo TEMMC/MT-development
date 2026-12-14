@@ -810,15 +810,7 @@ class GnomeHomeActivity : Activity() {
                 true
             }
         }
-        val glyph = when {
-            file.mime == "application/pdf" -> "PDF"
-            file.mime.startsWith("image/") -> "▧"
-            file.mime.startsWith("video/") -> "▶"
-            file.mime.startsWith("audio/") -> "♫"
-            else -> "▤"
-        }
-        cell.addView(label(glyph, 27, Color.WHITE, true).apply { gravity = Gravity.CENTER },
-            LinearLayout.LayoutParams(dp(48), dp(48)))
+        cell.addView(createFileTypeIcon(file), LinearLayout.LayoutParams(dp(56), dp(56)))
         if (prefs.getBoolean("desktop_icon_labels", true)) {
             cell.addView(label(file.label, 9, Color.WHITE, true).apply {
                 gravity = Gravity.CENTER
@@ -831,6 +823,68 @@ class GnomeHomeActivity : Activity() {
             columnSpec = GridLayout.spec(GridLayout.UNDEFINED)
             setMargins(dp(4), dp(4), dp(4), dp(4))
         })
+    }
+
+    /**
+     * Draw a recognisable document tile with a folded corner and a file-type badge.
+     * Resolve by MIME first, then extension so providers returning */* or
+     * application/octet-stream still get the correct icon.
+     */
+    private fun createFileTypeIcon(file: DesktopFileShortcut): View {
+        val extension = file.label.substringAfterLast('.', "").lowercase(Locale.ROOT)
+        val mime = file.mime.lowercase(Locale.ROOT)
+        val kind = when {
+            mime == "application/pdf" || extension == "pdf" -> "PDF" to Color.rgb(205, 55, 55)
+            mime.startsWith("video/") || extension in setOf("mp4", "mkv", "webm", "avi", "mov", "3gp", "m4v") ->
+                "VIDEO" to Color.rgb(112, 83, 190)
+            mime.startsWith("audio/") || extension in setOf("mp3", "wav", "ogg", "m4a", "flac", "aac", "opus") ->
+                "AUDIO" to Color.rgb(28, 145, 132)
+            mime.startsWith("image/") || extension in setOf("jpg", "jpeg", "png", "gif", "webp", "bmp", "svg", "heic") ->
+                "IMAGE" to Color.rgb(45, 137, 105)
+            mime.contains("word") || extension in setOf("doc", "docx", "odt", "rtf") ->
+                "DOC" to Color.rgb(55, 111, 190)
+            mime.contains("sheet") || mime.contains("excel") || extension in setOf("xls", "xlsx", "ods", "csv") ->
+                "SHEET" to Color.rgb(45, 139, 91)
+            mime.contains("presentation") || mime.contains("powerpoint") || extension in setOf("ppt", "pptx", "odp") ->
+                "SLIDE" to Color.rgb(205, 112, 55)
+            mime.contains("zip") || mime.contains("compressed") || extension in setOf("zip", "7z", "rar", "tar", "gz", "xz") ->
+                "ARCHIVE" to Color.rgb(153, 116, 55)
+            mime.startsWith("text/") || extension in setOf("txt", "md", "log", "json", "xml", "kt", "java", "py", "sh") ->
+                "TEXT" to Color.rgb(82, 126, 160)
+            mime.contains("apk") || extension == "apk" -> "APK" to Color.rgb(50, 150, 105)
+            else -> (extension.takeIf { it.isNotBlank() }?.take(5)?.uppercase(Locale.ROOT) ?: "FILE") to Color.rgb(91, 105, 130)
+        }
+        return object : View(this@GnomeHomeActivity) {
+            private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            override fun onDraw(canvas: android.graphics.Canvas) {
+                super.onDraw(canvas)
+                val w = width.toFloat()
+                val h = height.toFloat()
+                val page = android.graphics.RectF(w * .19f, h * .07f, w * .80f, h * .91f)
+                paint.color = Color.argb(235, 247, 249, 255)
+                canvas.drawRoundRect(page, w * .09f, w * .09f, paint)
+                val fold = android.graphics.Path().apply {
+                    moveTo(w * .60f, h * .07f)
+                    lineTo(w * .80f, h * .27f)
+                    lineTo(w * .60f, h * .27f)
+                    close()
+                }
+                paint.color = Color.rgb(205, 213, 229)
+                canvas.drawPath(fold, paint)
+                paint.color = kind.second
+                canvas.drawRoundRect(android.graphics.RectF(w * .13f, h * .48f, w * .87f, h * .78f),
+                    w * .055f, w * .055f, paint)
+                paint.color = Color.WHITE
+                paint.textAlign = android.graphics.Paint.Align.CENTER
+                paint.typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+                paint.textSize = when (kind.first.length) { in 1..3 -> w * .19f; in 4..5 -> w * .145f; else -> w * .115f }
+                canvas.drawText(kind.first, w * .50f, h * .675f, paint)
+                paint.color = Color.rgb(178, 188, 205)
+                paint.strokeWidth = w * .025f
+                canvas.drawLine(w * .29f, h * .36f, w * .66f, h * .36f, paint)
+                canvas.drawLine(w * .29f, h * .42f, w * .58f, h * .42f, paint)
+            }
+        }.apply { contentDescription = "${kind.first.lowercase(Locale.ROOT)} file: ${file.label}" }
     }
 
     private fun pinDock(entry: AppMenuEntry) {
