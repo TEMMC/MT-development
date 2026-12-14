@@ -126,6 +126,7 @@ class LinuxDisplayHostActivity : Activity() {
         display.isFocusableInTouchMode = true
         display.setOnTouchListener { view, event ->
             touchInput.handleTouchEvent(view, view, event)
+            true
         }
 
         val frame = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
@@ -198,8 +199,10 @@ class LinuxDisplayHostActivity : Activity() {
         titleBar.addView(minimize)
         titleBar.addView(maximizeButton)
         titleBar.addView(close)
-        content.addView(titleBar, LinearLayout.LayoutParams(-1, dp(44)))
-        content.addView(frame, LinearLayout.LayoutParams(-1, 0, 1f))
+        // Linux applications draw their own X11/Wayland window decorations.
+        // Do not place a second MT-Desk titlebar over the guest desktop.
+        titleBar.visibility = View.GONE
+        content.addView(frame, LinearLayout.LayoutParams(-1, -1))
         setContentView(content)
         window.setLayout((resources.displayMetrics.widthPixels * .88f).toInt(), (resources.displayMetrics.heightPixels * .84f).toInt())
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
@@ -343,7 +346,12 @@ class LinuxDisplayHostActivity : Activity() {
             appendStartupLog("Validated host X11 socket: " + socket.absolutePath)
             statusOnMain("Checking and preparing Linux graphics dependencies…")
             appendStartupLog("=== GRAPHICS DEPENDENCY INSTALLATION ===")
-            val provision = LinuxDistroLauncher.ensureGraphicsPackages(distro, waylandPrimary) { line ->
+            val bootCount = try { android.provider.Settings.Global.getInt(contentResolver, android.provider.Settings.Global.BOOT_COUNT) } catch (_: Exception) { -1 }
+            val provisionKey = "linux_graphics_ready_" + distro + "_" + (if (waylandPrimary) "wayland" else "x11")
+            val backendPrefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+            val provision = if (backendPrefs.getLong(provisionKey, -2L) == bootCount) {
+                Pair(0, "Linux graphics dependencies already verified for this boot.")
+            } else LinuxDistroLauncher.ensureGraphicsPackages(distro, waylandPrimary) { line ->
                 appendStartupLog(line)
             }
             if (provision.first != 0) {
@@ -353,12 +361,10 @@ class LinuxDisplayHostActivity : Activity() {
                 }
                 return@Thread
             }
-            // Provisioning may have added terminal emulators and their .desktop
-            // launchers. Invalidate the cached app catalogue so the home screen
-            // rescans it as soon as this Linux window is closed.
-            getSharedPreferences("mt_gnome", MODE_PRIVATE).edit()
-                .putLong("linux_apps_scan_time", 0L)
-                .apply()
+            // Cache successful dependency verification for this boot. A reboot
+            // invalidates the marker; launching more apps in this session does not
+            // repeat package installation or dpkg checks.
+            backendPrefs.edit().putLong(provisionKey, bootCount).apply()
 
             statusOnMain("Checking the Android-hosted X11 display connection…")
             val x11Health = LinuxDistroLauncher.checkX11Display(distro)
@@ -423,7 +429,14 @@ class LinuxDisplayHostActivity : Activity() {
                     } else {
                         if (targetId.isNullOrBlank()) "GNOME Terminal · X11 fallback" else "${appLabel ?: targetId} · X11 fallback"
                     }
-                    display.postDelayed({ if (!isFinishing) status.visibility = TextView.GONE }, 5000)
+                    display.postDelayed({
+                        if (!isFinishing) {
+                            status.visibility = View.GONE
+                            logScroll.visibility = View.GONE
+                            if (frame.childCount > 2) frame.getChildAt(2).visibility = View.GONE
+                            titleBar.visibility = View.GONE
+                        }
+                    }, 1200)
                 }
             }
         }, "MTDesk-Linux-GUI").apply { isDaemon = true; start() }
@@ -561,13 +574,13 @@ class LinuxDisplayHostActivity : Activity() {
         const val EXTRA_DESKTOP_EXEC = "com.mt.gnome.extra.DESKTOP_EXEC"
         const val EXTRA_DESKTOP_TERMINAL = "com.mt.gnome.extra.DESKTOP_TERMINAL"
         private const val PREFS = "mt_gnome"
-        private const val KEY_BACKEND = "linux_display_backend"
+        const val KEY_BACKEND = "linux_display_backend"
         private const val KEY_BACKEND_EXPLICIT = "linux_display_backend_explicit"
         private const val KEY_BACKEND_PREFS_VERSION = "linux_display_backend_prefs_version"
         const val KEY_MINIMIZED = "linux_display_minimized"
         const val KEY_MINIMIZED_LABEL = "linux_display_minimized_label"
-        private const val BACKEND_WAYLAND = "wayland"
-        private const val BACKEND_X11 = "x11"
+        const val BACKEND_WAYLAND = "wayland"
+        const val BACKEND_X11 = "x11"
         private const val MAX_RECOVERY_ATTEMPTS = 2
         private const val LOCK_REQUEST_CODE = 7310
         private const val TAG = "MT-Desk.DisplayHost"
