@@ -133,12 +133,11 @@ class GnomeHomeActivity : Activity() {
         val argument = source.getStringExtra("mt_desk_argument")?.trim().orEmpty()
         when (command) {
             "help" -> AlertDialog.Builder(this).setTitle("MT-Desk terminal commands")
-                .setMessage("mtdesk settings | apps | files | terminal | tools | workspaces | refresh-linux | workspace 1-4 | lock")
+                .setMessage("mtdesk settings | apps | files | tools | workspaces | refresh-linux | workspace 1-4 | lock")
                 .setPositiveButton("OK", null).show()
             "settings" -> showAppearance()
             "apps" -> showApplicationDrawer()
             "files" -> openInternalWindow(FileManagerActivity::class.java)
-            "terminal" -> openTerminalWindow()
             "tools" -> openInternalWindow(DesktopToolsActivity::class.java)
             "workspaces" -> showWorkspaceSwitcher()
             "refresh-linux" -> refreshLinuxApps(force = true)
@@ -1062,10 +1061,10 @@ class GnomeHomeActivity : Activity() {
     private fun showDesktopCustomizer() {
         val options = arrayOf("Show desktop icon labels", "Show Android apps", "Show Linux apps",
             "Show clock in top panel", "Show workspace button", "Show settings button",
-            "Show Apps in dock", "Show Terminal in dock", "Show Files in dock", "Show Tools in dock", "Show Workspaces in dock")
+            "Show Apps in dock", "Show Files in dock", "Show Tools in dock", "Show Workspaces in dock")
         val keys = arrayOf("desktop_icon_labels", "show_android_apps", "show_linux_apps",
             "show_top_clock", "show_workspace_button", "show_top_settings",
-            "dock_apps", "dock_terminal", "dock_files", "dock_tools", "dock_workspaces")
+            "dock_apps", "dock_files", "dock_tools", "dock_workspaces")
         val defaults = BooleanArray(options.size) { true }
         val checked = BooleanArray(options.size) { i -> prefs.getBoolean(keys[i], defaults[i]) }
         AlertDialog.Builder(this).setTitle("Customize desktop")
