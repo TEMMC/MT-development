@@ -353,7 +353,8 @@ class LinuxDisplayHostActivity : Activity() {
             val bootCount = try { android.provider.Settings.Global.getInt(contentResolver, android.provider.Settings.Global.BOOT_COUNT) } catch (_: Exception) { -1 }
             val provisionKey = "linux_graphics_ready_" + distro + "_" + (if (waylandPrimary) "wayland" else "x11")
             val backendPrefs = getSharedPreferences(PREFS, MODE_PRIVATE)
-            val provision = if (backendPrefs.getLong(provisionKey, -2L) == bootCount) {
+            val provisionCached = backendPrefs.getLong(provisionKey, -2L) == bootCount
+            val provision = if (provisionCached) {
                 Pair(0, "Linux graphics dependencies already verified for this boot.")
             } else LinuxDistroLauncher.ensureGraphicsPackages(distro, waylandPrimary) { line ->
                 appendStartupLog(line)
@@ -369,6 +370,11 @@ class LinuxDisplayHostActivity : Activity() {
             // invalidates the marker; launching more apps in this session does not
             // repeat package installation or dpkg checks.
             backendPrefs.edit().putLong(provisionKey, bootCount).apply()
+            if (!provisionCached) {
+                // First-time provisioning can add launchers (GNOME Terminal, xterm,
+                // CLI tools); request one catalogue refresh when returning home.
+                getSharedPreferences("mt_gnome", MODE_PRIVATE).edit().putLong("linux_apps_scan_time", 0L).apply()
+            }
 
             statusOnMain("Checking the Android-hosted X11 display connection…")
             val x11Health = LinuxDistroLauncher.checkX11Display(distro)
