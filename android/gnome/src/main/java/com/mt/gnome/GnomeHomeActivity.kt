@@ -659,17 +659,16 @@ class GnomeHomeActivity : Activity() {
     }
 
     private fun showDesktopMenu(anchor: View) {
-        val items = arrayOf("Applications", "Terminal", "Files", "Desktop settings", "Refresh Linux apps", "Workspaces", "Linux graphics diagnostics", "System settings")
+        val items = arrayOf("Applications", "Files", "Desktop settings", "Refresh Linux apps", "Workspaces", "Linux graphics diagnostics", "System settings")
         AlertDialog.Builder(this).setTitle("MT-Desk").setItems(items) { _, which ->
             when (which) {
                 0 -> showApplicationDrawer()
-                1 -> openTerminalWindow()
-                2 -> openInternalWindow(FileManagerActivity::class.java)
-                3 -> showDesktopCustomizer()
-                4 -> refreshLinuxApps(force = true)
-                5 -> showWorkspaceSwitcher()
-                6 -> startActivity(Intent(this, LinuxGraphicsTestActivity::class.java))
-                7 -> startActivity(Intent(Settings.ACTION_SETTINGS))
+                1 -> openInternalWindow(FileManagerActivity::class.java)
+                2 -> showDesktopCustomizer()
+                3 -> refreshLinuxApps(force = true)
+                4 -> showWorkspaceSwitcher()
+                5 -> startActivity(Intent(this, LinuxGraphicsTestActivity::class.java))
+                6 -> startActivity(Intent(Settings.ACTION_SETTINGS))
             }
         }.show()
     }
@@ -1603,6 +1602,28 @@ class GnomeHomeActivity : Activity() {
             page("Linux Distributions", "Install and manage Linux root filesystems and GNOME Terminal packages")
             item("Open distribution catalogue", "Download, install and manage supported ARM64 Linux distributions") {
                 startActivity(Intent(this, DistroCatalogActivity::class.java))
+            }
+            item("Linux display method", "Current: " + if (prefs.getString(LinuxDisplayHostActivity.KEY_BACKEND, LinuxDisplayHostActivity.BACKEND_WAYLAND) == LinuxDisplayHostActivity.BACKEND_WAYLAND) "Wayland + Xwayland" else "X11 fallback") {
+                val modes = arrayOf("Wayland + Xwayland (recommended)", "X11 fallback")
+                val selected = if (prefs.getString(LinuxDisplayHostActivity.KEY_BACKEND, LinuxDisplayHostActivity.BACKEND_WAYLAND) == LinuxDisplayHostActivity.BACKEND_WAYLAND) 0 else 1
+                AlertDialog.Builder(this).setTitle("Linux display method")
+                    .setSingleChoiceItems(modes, selected) { choice, index ->
+                        prefs.edit()
+                            .putString(LinuxDisplayHostActivity.KEY_BACKEND, if (index == 0) LinuxDisplayHostActivity.BACKEND_WAYLAND else LinuxDisplayHostActivity.BACKEND_X11)
+                            .putBoolean("linux_display_backend_explicit", true)
+                            .apply()
+                        choice.dismiss()
+                        toast("Display method saved. It applies to the next Linux window.")
+                    }.setNegativeButton("Cancel", null).show()
+            }
+            item("Linux window size", "Choose the initial size of Linux application windows") {
+                val sizes = arrayOf("Compact (75%)", "Large (88%)", "Nearly full screen (96%)")
+                AlertDialog.Builder(this).setTitle("Linux window size")
+                    .setSingleChoiceItems(sizes, prefs.getInt("linux_window_size", 1)) { choice, index ->
+                        prefs.edit().putInt("linux_window_size", index).apply()
+                        choice.dismiss()
+                        toast("Linux window size saved")
+                    }.setNegativeButton("Cancel", null).show()
             }
             item("Refresh Linux application list", "Discover installed GUI and command-line applications") {
                 refreshLinuxApps(force = true)
