@@ -827,8 +827,8 @@ class GnomeHomeActivity : Activity() {
 
     /**
      * Draw a recognisable document tile with a folded corner and a file-type badge.
-     * Resolve by MIME first, then extension so providers returning */* or
-     * application/octet-stream still get the correct icon.
+     * Resolve by MIME first, then extension so providers returning a
+     * generic or unknown MIME type still get the correct icon.
      */
     private fun createFileTypeIcon(file: DesktopFileShortcut): View {
         val extension = file.label.substringAfterLast('.', "").lowercase(Locale.ROOT)
