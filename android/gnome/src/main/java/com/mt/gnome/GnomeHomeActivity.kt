@@ -421,7 +421,8 @@ class GnomeHomeActivity : Activity() {
         pinnedDock.forEach { key ->
             val entry = applicationMenuEntries().firstOrNull { it.key == key }
             if (entry != null) {
-                addDockButton(dock, if (entry.source == "Android") "◉" else "🐧", entry.name.take(10)) {
+                addDockIconButton(dock, entry.name.take(10),
+                    entry.androidApp?.loadIcon(packageManager) ?: entry.linuxApp?.iconBitmap?.let { android.graphics.drawable.BitmapDrawable(resources, it) }) {
                     entry.androidApp?.let { launchApp(it) }
                     entry.linuxApp?.let { launchLinuxApp(it) }
                 }
@@ -1598,6 +1599,16 @@ class GnomeHomeActivity : Activity() {
                 startActivityForResult(pick,wallpaperRequest)
             }
         }
+        navItem("Linux Distributions") {
+            page("Linux Distributions", "Install and manage Linux root filesystems and GNOME Terminal packages")
+            item("Open distribution catalogue", "Download, install and manage supported ARM64 Linux distributions") {
+                startActivity(Intent(this, DistroCatalogActivity::class.java))
+            }
+            item("Refresh Linux application list", "Discover installed GUI and command-line applications") {
+                refreshLinuxApps(force = true)
+                toast("Linux application scan started")
+            }
+        }
         navItem("Input & Pointer") {
             page("Input & Pointer","Professional mouse pointer controls across the entire screen")
             item("Direct touch","Use the phone screen directly; hide the virtual pointer and trackpad") {
@@ -2086,6 +2097,26 @@ class GnomeHomeActivity : Activity() {
 
     private fun updateClock() { if (::clock.isInitialized) clock.text = now() }
     private fun now() = SimpleDateFormat("EEE  d MMM  •  HH:mm", Locale.getDefault()).format(Date())
+
+    private fun addDockIconButton(dock: LinearLayout, caption: String, icon: android.graphics.drawable.Drawable?, action: () -> Unit) {
+        val item = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(3), dp(5), dp(3), dp(5))
+            setOnClickListener { action() }
+            isClickable = true
+            background = rounded(themeColors()[2], 12)
+            contentDescription = caption
+        }
+        item.addView(ImageView(this).apply {
+            setImageDrawable(icon ?: android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            if (icon == null) setImageResource(android.R.drawable.sym_def_app_icon)
+        }, LinearLayout.LayoutParams(dp(26), dp(26)))
+        item.addView(label(caption, 8, themeColors()[3], true).apply { gravity = Gravity.CENTER })
+        val lp = LinearLayout.LayoutParams(dp(66), -1).apply { setMargins(dp(2), 0, dp(2), 0) }
+        dock.addView(item, lp)
+    }
 
     private fun addDockButton(dock: LinearLayout, glyph: String, caption: String, action: () -> Unit) {
         val horizontal = dock.orientation == LinearLayout.HORIZONTAL
