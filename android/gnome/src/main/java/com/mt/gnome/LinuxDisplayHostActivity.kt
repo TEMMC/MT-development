@@ -34,6 +34,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 class LinuxDisplayHostActivity : Activity() {
     private lateinit var display: LorieView
+    private lateinit var frame: FrameLayout
     private lateinit var status: TextView
     private lateinit var logScroll: android.widget.ScrollView
     private val startupLogs = StringBuilder()
@@ -130,7 +131,7 @@ class LinuxDisplayHostActivity : Activity() {
             true
         }
 
-        val frame = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
+        frame = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         frame.addView(display, FrameLayout.LayoutParams(-1, -1))
         logScroll = android.widget.ScrollView(this).apply {
             isFillViewport = false
@@ -350,7 +351,7 @@ class LinuxDisplayHostActivity : Activity() {
             appendStartupLog("Validated host X11 socket: " + socket.absolutePath)
             statusOnMain("Checking and preparing Linux graphics dependencies…")
             appendStartupLog("=== GRAPHICS DEPENDENCY INSTALLATION ===")
-            val bootCount = try { android.provider.Settings.Global.getInt(contentResolver, android.provider.Settings.Global.BOOT_COUNT) } catch (_: Exception) { -1 }
+            val bootCount = try { android.provider.Settings.Global.getInt(contentResolver, android.provider.Settings.Global.BOOT_COUNT).toLong() } catch (_: Exception) { -1L }
             val provisionKey = "linux_graphics_ready_" + distro + "_" + (if (waylandPrimary) "wayland" else "x11")
             val backendPrefs = getSharedPreferences(PREFS, MODE_PRIVATE)
             val provisionCached = backendPrefs.getLong(provisionKey, -2L) == bootCount
