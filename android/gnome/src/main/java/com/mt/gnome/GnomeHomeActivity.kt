@@ -372,7 +372,7 @@ class GnomeHomeActivity : Activity() {
             val key = "android:${app.activityInfo.packageName}/${app.activityInfo.name}"
             if (shortcuts.contains(key) && !hidden.contains(key)) addAndroidDesktopIcon(appGrid, app, key)
         }
-        if (showLinuxApps && prefs.getBoolean("show_linux_shortcuts", true)) linuxApps.forEach { app ->
+        if (showLinuxApps && prefs.getBoolean("show_linux_shortcuts", false)) linuxApps.forEach { app ->
             val key = "linux:${app.distro}:${app.desktopId}"
             if (!hidden.contains(key)) addLinuxDesktopIcon(appGrid, app, key)
         }
@@ -390,7 +390,7 @@ class GnomeHomeActivity : Activity() {
             }
         }
         val scroller = ScrollView(this).apply { overScrollMode = View.OVER_SCROLL_NEVER; addView(appGrid) }
-        if (shortcuts.isEmpty() && loadFileShortcuts().isEmpty() && (!showLinuxApps || linuxApps.isEmpty())) {
+        if (shortcuts.isEmpty() && loadFileShortcuts().isEmpty()) {
             surface.addView(label("Your desktop is clean. Open Applications and choose “Add to desktop” to place shortcuts here.",
                 12, Color.WHITE).apply { gravity = Gravity.CENTER; setPadding(dp(20), dp(18), dp(20), dp(18)) })
         } else {
@@ -410,7 +410,6 @@ class GnomeHomeActivity : Activity() {
         data class DockEntry(val id: String, val glyph: String, val caption: String, val action: () -> Unit)
         val dockItems = listOf(
             DockEntry("apps", "▦", "Apps") { showApplicationDrawer() },
-            DockEntry("terminal", "⌘", "Terminal") { openTerminalWindow() },
             DockEntry("files", "▤", "Files") { openInternalWindow(FileManagerActivity::class.java) },
             DockEntry("tools", "▣", "Tools") { openInternalWindow(DesktopToolsActivity::class.java) },
             DockEntry("workspaces", "▦", "Spaces") { showWorkspaceSwitcher() }
@@ -536,7 +535,9 @@ class GnomeHomeActivity : Activity() {
     }
     private fun refreshLinuxApps(force: Boolean = false) {
         if (linuxScanRunning) return
-        if (!force && linuxApps.isNotEmpty() && System.currentTimeMillis() - lastLinuxScanAt < 120_000L) return
+        val bootCount = try { android.provider.Settings.Global.getInt(contentResolver, android.provider.Settings.Global.BOOT_COUNT) } catch (_: Exception) { -1 }
+        val scannedBoot = prefs.getInt("linux_apps_scan_boot_count", -2)
+        if (!force && lastLinuxScanAt > 0L && scannedBoot == bootCount) return
         linuxScanRunning = true
         linuxScanSummary = "Scanning installed Linux distributions…"
         Thread {
@@ -605,7 +606,10 @@ class GnomeHomeActivity : Activity() {
                 val scanSucceeded = result.contains("exit=0")
                 val scannedAt = System.currentTimeMillis()
                 linuxApps = if (scanSucceeded || linuxApps.isEmpty()) parsed else linuxApps
-                if (scanSucceeded) saveCachedLinuxApps(parsed, scannedAt)
+                if (scanSucceeded) {
+                    saveCachedLinuxApps(parsed, scannedAt)
+                    prefs.edit().putInt("linux_apps_scan_boot_count", bootCount).apply()
+                }
                 linuxScanRunning = false
                 lastLinuxScanAt = if (scanSucceeded) scannedAt else 0L
                 linuxScanSummary = if (!scanSucceeded) { "Linux application scan failed; showing the last saved catalogue when available: " + result.takeLast(1200) } else if (parsed.isEmpty()) {
