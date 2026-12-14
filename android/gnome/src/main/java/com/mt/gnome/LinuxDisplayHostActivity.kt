@@ -204,7 +204,10 @@ class LinuxDisplayHostActivity : Activity() {
         titleBar.visibility = View.GONE
         content.addView(frame, LinearLayout.LayoutParams(-1, -1))
         setContentView(content)
-        window.setLayout((resources.displayMetrics.widthPixels * .88f).toInt(), (resources.displayMetrics.heightPixels * .84f).toInt())
+        val sizePreset = getSharedPreferences("mt_gnome", MODE_PRIVATE).getInt("linux_window_size", 1).coerceIn(0, 2)
+        val widthRatio = when (sizePreset) { 0 -> .75f; 2 -> .96f; else -> .88f }
+        val heightRatio = when (sizePreset) { 0 -> .72f; 2 -> .94f; else -> .84f }
+        window.setLayout((resources.displayMetrics.widthPixels * widthRatio).toInt(), (resources.displayMetrics.heightPixels * heightRatio).toInt())
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         display.requestFocus()
         display.setOnKeyListener { _, keyCode, event ->
