@@ -124,6 +124,10 @@ class LinuxDisplayHostActivity : Activity() {
         // Use the upstream Termux:X11 gesture pipeline. A raw mouse listener here
         // swallowed tap/drag gestures and prevented clicks inside GTK applications.
         touchInput = TouchInputHandler(this, InputEventSender(display))
+        // Termux:X11 defaults to trackpad emulation. MT-Desk runs on a phone
+        // touchscreen, so forward real XI2 touch begin/update/end events instead
+        // of moving a virtual mouse cursor.
+        touchInput.setInputMode(TouchInputHandler.InputMode.TOUCH)
         display.isFocusable = true
         display.isFocusableInTouchMode = true
         display.setOnTouchListener { view, event ->
