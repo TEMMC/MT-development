@@ -371,9 +371,9 @@ class GnomeHomeActivity : Activity() {
             val key = "android:${app.activityInfo.packageName}/${app.activityInfo.name}"
             if (shortcuts.contains(key) && !hidden.contains(key)) addAndroidDesktopIcon(appGrid, app, key)
         }
-        if (showLinuxApps && prefs.getBoolean("show_linux_shortcuts", false)) linuxApps.forEach { app ->
+        if (showLinuxApps) linuxApps.forEach { app ->
             val key = "linux:${app.distro}:${app.desktopId}"
-            if (!hidden.contains(key)) addLinuxDesktopIcon(appGrid, app, key)
+            if (shortcuts.contains(key) && !hidden.contains(key)) addLinuxDesktopIcon(appGrid, app, key)
         }
         loadFileShortcuts().forEach { addFileDesktopIcon(appGrid, it) }
         appGrid.setOnDragListener { _, event ->
@@ -421,7 +421,8 @@ class GnomeHomeActivity : Activity() {
             val entry = applicationMenuEntries().firstOrNull { it.key == key }
             if (entry != null) {
                 addDockIconButton(dock, entry.name.take(10),
-                    entry.androidApp?.loadIcon(packageManager) ?: entry.linuxApp?.iconBitmap?.let { android.graphics.drawable.BitmapDrawable(resources, it) }) {
+                    entry.androidApp?.loadIcon(packageManager) ?: entry.linuxApp?.iconBitmap?.let { android.graphics.drawable.BitmapDrawable(resources, it) },
+                    if (entry.linuxApp != null) "🐧" else "●") {
                     entry.androidApp?.let { launchApp(it) }
                     entry.linuxApp?.let { launchLinuxApp(it) }
                 }
@@ -479,21 +480,9 @@ class GnomeHomeActivity : Activity() {
             })
             return
         }
-        val glyph = when (linuxAppCategory(app)) {
-            "Information Gathering" -> "⌕"
-            "Vulnerability Analysis" -> "⚠"
-            "Web Application Analysis" -> "◎"
-            "Password Attacks" -> "⌑"
-            "Wireless Attacks" -> "⌁"
-            "Reverse Engineering" -> "⌘"
-            "Forensics" -> "◈"
-            "Development" -> "</>"
-            "Internet & Networking" -> "⇄"
-            "Multimedia" -> "♫"
-            "Office" -> "▤"
-            "System" -> "⚙"
-            else -> "🐧"
-        }
+        // Never substitute an Android launcher icon for a Linux application.
+        // Use the Linux penguin whenever the distro has no packaged icon.
+        val glyph = "🐧"
         // Linux shortcuts use the same icon footprint and cell geometry as Android shortcuts.
         val iconSize = prefs.getInt("desktop_icon_size", 42).coerceIn(28, 64)
         cell.addView(label(glyph, iconSize, Color.WHITE, true).apply {
@@ -1457,8 +1446,8 @@ class GnomeHomeActivity : Activity() {
         heading.addView(titleText,LinearLayout.LayoutParams(0,dp(40),1f))
         var minimized = false
         var maximized = false
-        var savedWidth = (resources.displayMetrics.widthPixels*.94f).toInt()
-        var savedHeight = (resources.displayMetrics.heightPixels*.88f).toInt()
+        var savedWidth = (resources.displayMetrics.widthPixels*.78f).toInt()
+        var savedHeight = (resources.displayMetrics.heightPixels*.72f).toInt()
         var dragStartX=0f; var dragStartY=0f; var dragWindowX=0; var dragWindowY=0
         val minimizeButton = label("—",19,Color.WHITE,true)
         val maximizeButton = label("□",18,Color.WHITE,true)
@@ -2172,7 +2161,7 @@ class GnomeHomeActivity : Activity() {
     private fun updateClock() { if (::clock.isInitialized) clock.text = now() }
     private fun now() = SimpleDateFormat("EEE  d MMM  •  HH:mm", Locale.getDefault()).format(Date())
 
-    private fun addDockIconButton(dock: LinearLayout, caption: String, icon: android.graphics.drawable.Drawable?, action: () -> Unit) {
+    private fun addDockIconButton(dock: LinearLayout, caption: String, icon: android.graphics.drawable.Drawable?, fallbackGlyph: String = "🐧", action: () -> Unit) {
         val item = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -2182,11 +2171,16 @@ class GnomeHomeActivity : Activity() {
             background = rounded(themeColors()[2], 12)
             contentDescription = caption
         }
-        item.addView(ImageView(this).apply {
-            setImageDrawable(icon ?: android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            if (icon == null) setImageResource(android.R.drawable.sym_def_app_icon)
-        }, LinearLayout.LayoutParams(dp(26), dp(26)))
+        if (icon != null) {
+            item.addView(ImageView(this).apply {
+                setImageDrawable(icon)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+            }, LinearLayout.LayoutParams(dp(26), dp(26)))
+        } else {
+            item.addView(label(fallbackGlyph, 22, themeColors()[1], true).apply {
+                gravity = Gravity.CENTER
+            }, LinearLayout.LayoutParams(dp(26), dp(26)))
+        }
         item.addView(label(caption, 8, themeColors()[3], true).apply { gravity = Gravity.CENTER })
         val lp = LinearLayout.LayoutParams(dp(66), -1).apply { setMargins(dp(2), 0, dp(2), 0) }
         dock.addView(item, lp)
