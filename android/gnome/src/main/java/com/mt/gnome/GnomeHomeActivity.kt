@@ -104,8 +104,11 @@ class GnomeHomeActivity : Activity() {
         val bootCount = try {
             Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT).toLong()
         } catch (_: Exception) { -1L }
-        val bootIdentity = if (bootCount >= 0L) bootCount
-            else System.currentTimeMillis() - android.os.SystemClock.elapsedRealtime()
+        val bootIdentity = if (bootCount >= 0L) bootCount else try {
+            java.io.File("/proc/sys/kernel/random/boot_id").readText().trim().hashCode().toLong()
+        } catch (_: Exception) {
+            (System.currentTimeMillis() - android.os.SystemClock.elapsedRealtime()) / 60_000L
+        }
         if (prefs.getLong("graphics_server_boot_identity", Long.MIN_VALUE) == bootIdentity) return
         graphicsBootstrapStarted = true
         val client = X11ServiceClient(this, { connection, logcat ->
