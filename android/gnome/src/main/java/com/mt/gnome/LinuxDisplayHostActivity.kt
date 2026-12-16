@@ -54,7 +54,7 @@ class LinuxDisplayHostActivity : Activity() {
     private var appLabel: String? = null
     private var desktopExec: String = ""
     private var desktopTerminal: Boolean = false
-    @Volatile private var waylandPrimary = true
+    @Volatile private var waylandPrimary = false
     @Volatile private var recovering = false
     private var recoveryAttempts = 0
     private var lastHealthCheck = 0L
@@ -90,18 +90,18 @@ class LinuxDisplayHostActivity : Activity() {
         desktopExec = intent.getStringExtra(EXTRA_DESKTOP_EXEC) ?: ""
         desktopTerminal = intent.getBooleanExtra(EXTRA_DESKTOP_TERMINAL, false)
         val backendPrefs = getSharedPreferences(PREFS, MODE_PRIVATE)
-        // One-time migration: older builds could persist Weston as the implicit
-        // default. Reset that legacy choice to the bundled upstream Termux:X11
-        // server; Wayland remains available only after the user explicitly selects it.
-        if (backendPrefs.getInt(KEY_BACKEND_PREFS_VERSION, 0) < 2) {
-            backendPrefs.edit().apply {
-                if (!backendPrefs.getBoolean(KEY_BACKEND_EXPLICIT, false)) {
-                    putString(KEY_BACKEND, BACKEND_WAYLAND)
-                }
-                putInt(KEY_BACKEND_PREFS_VERSION, 2)
-            }.apply()
+        // Use the Android-hosted X11 server directly. Weston-on-X11 created
+        // a second nested desktop surface instead of a normal MT-Desk window.
+        // Migrate old installs to the direct X11 path on the next launch.
+        if (backendPrefs.getInt(KEY_BACKEND_PREFS_VERSION, 0) < 3) {
+            backendPrefs.edit()
+                .putString(KEY_BACKEND, BACKEND_X11)
+                .putBoolean(KEY_BACKEND_EXPLICIT, false)
+                .putInt(KEY_BACKEND_PREFS_VERSION, 3)
+                .apply()
         }
-        waylandPrimary = backendPrefs.getString(KEY_BACKEND, BACKEND_WAYLAND) == BACKEND_WAYLAND
+        waylandPrimary = false
+        backendPrefs.edit().putString(KEY_BACKEND, BACKEND_X11).apply()
 
         MainActivity.getInstance().initLorieView(this)
         display = MainActivity.getInstance().getLorieView()
@@ -135,7 +135,7 @@ class LinuxDisplayHostActivity : Activity() {
             true
         }
 
-        frame = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
+        frame = FrameLayout(this).apply { setBackgroundColor(Color.rgb(23, 32, 51)) }
         frame.addView(display, FrameLayout.LayoutParams(-1, -1))
         logScroll = android.widget.ScrollView(this).apply {
             isFillViewport = false
@@ -144,6 +144,8 @@ class LinuxDisplayHostActivity : Activity() {
             clipToPadding = false
         }
         logScroll.addView(status, FrameLayout.LayoutParams(-1, -2))
+        logScroll.visibility = View.GONE
+        status.visibility = View.GONE
         frame.addView(logScroll, FrameLayout.LayoutParams(-1, (resources.displayMetrics.heightPixels * 0.62f).toInt(), Gravity.TOP or Gravity.START))
         val copyLogs = TextView(this).apply {
             text = "COPY LOGS"
@@ -159,10 +161,11 @@ class LinuxDisplayHostActivity : Activity() {
                 android.widget.Toast.makeText(this@LinuxDisplayHostActivity, "Startup logs copied", android.widget.Toast.LENGTH_SHORT).show()
             }
         }
+        copyLogs.visibility = View.GONE
         frame.addView(copyLogs, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END))
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.BLACK)
+            setBackgroundColor(Color.rgb(23, 32, 51))
         }
         titleBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -353,12 +356,15 @@ class LinuxDisplayHostActivity : Activity() {
                 return@Thread
             }
             appendStartupLog("Validated host X11 socket: " + socket.absolutePath)
-            statusOnMain("Checking and preparing Linux graphics dependencies…")
-            appendStartupLog("=== GRAPHICS DEPENDENCY INSTALLATION ===")
-            val bootCount = try { android.provider.Settings.Global.getInt(contentResolver, android.provider.Settings.Global.BOOT_COUNT).toLong() } catch (_: Exception) { -1L }
-            val provisionKey = "linux_graphics_ready_" + distro + "_" + (if (waylandPrimary) "wayland" else "x11")
+            appendStartupLog("Checking first-launch graphics readiness (quiet mode).")
+            val reportedBootCount = try { android.provider.Settings.Global.getInt(contentResolver, android.provider.Settings.Global.BOOT_COUNT).toLong() } catch (_: Exception) { -1L }
+            // Samsung builds may not expose BOOT_COUNT. This fallback is stable
+            // during a boot and changes after the next restart.
+            val bootIdentity = if (reportedBootCount >= 0L) reportedBootCount
+                else System.currentTimeMillis() - SystemClock.elapsedRealtime()
+            val provisionKey = "linux_graphics_ready_" + distro + "_x11"
             val backendPrefs = getSharedPreferences(PREFS, MODE_PRIVATE)
-            val provisionCached = backendPrefs.getLong(provisionKey, -2L) == bootCount
+            val provisionCached = backendPrefs.getLong(provisionKey, Long.MIN_VALUE) == bootIdentity
             val provision = if (provisionCached) {
                 Pair(0, "Linux graphics dependencies already verified for this boot.")
             } else LinuxDistroLauncher.ensureGraphicsPackages(distro, waylandPrimary) { line ->
@@ -374,14 +380,14 @@ class LinuxDisplayHostActivity : Activity() {
             // Cache successful dependency verification for this boot. A reboot
             // invalidates the marker; launching more apps in this session does not
             // repeat package installation or dpkg checks.
-            backendPrefs.edit().putLong(provisionKey, bootCount).apply()
+            backendPrefs.edit().putLong(provisionKey, bootIdentity).apply()
             if (!provisionCached) {
                 // First-time provisioning can add launchers (GNOME Terminal, xterm,
                 // CLI tools); request one catalogue refresh when returning home.
                 getSharedPreferences("mt_gnome", MODE_PRIVATE).edit().putLong("linux_apps_scan_time", 0L).apply()
             }
 
-            statusOnMain("Checking the Android-hosted X11 display connection…")
+            appendStartupLog("Checking the Android-hosted X11 display connection…")
             val x11Health = LinuxDistroLauncher.checkX11Display(distro)
             if (x11Health.first != 0) {
                 runOnUiThread {
@@ -419,7 +425,7 @@ class LinuxDisplayHostActivity : Activity() {
                     main.postDelayed(healthCheck, 7000L)
                 }
             } else {
-                statusOnMain("Starting lightweight Openbox window manager on the Android X11 display…")
+                appendStartupLog("Starting Linux window manager on the Android X11 display…")
                 val windowManager = LinuxDistroLauncher.startX11WindowManager(distro)
                 if (windowManager.first != 0) {
                     runOnUiThread {
@@ -531,8 +537,10 @@ class LinuxDisplayHostActivity : Activity() {
         appendStartupLog("DISPLAY STARTUP FAILED")
         appendStartupLog(message)
         runOnUiThread {
+            logScroll.visibility = View.VISIBLE
             status.visibility = TextView.VISIBLE
             status.text = synchronized(startupLogs) { startupLogs.toString() }
+            if (frame.childCount > 2) frame.getChildAt(2).visibility = View.VISIBLE
         }
     }
 
