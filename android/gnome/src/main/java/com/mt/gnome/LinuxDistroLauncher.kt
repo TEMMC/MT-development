@@ -149,8 +149,8 @@ internal object LinuxDistroLauncher {
 
             wm_is_running() {
                 if command -v xprop >/dev/null 2>&1; then
-                    wm_check=$(xprop -root _NET_SUPPORTING_WM_CHECK 2>/dev/null || true)
-                    case "$wm_check" in
+                    wm_check=${'$'}(xprop -root _NET_SUPPORTING_WM_CHECK 2>/dev/null || true)
+                    case "${'$'}wm_check" in
                         *"window id #"*) return 0 ;;
                     esac
                 fi
@@ -167,13 +167,13 @@ internal object LinuxDistroLauncher {
             else
                 rm -f /tmp/mt-openbox.log
                 nohup openbox --sm-disable >/tmp/mt-openbox.log 2>&1 </dev/null &
-                openbox_pid=$!
+                openbox_pid=${'$'}!
                 i=0
-                while [ "$i" -lt 20 ]; do
+                while [ "${'$'}i" -lt 20 ]; do
                     if wm_is_running; then break; fi
-                    if ! kill -0 "$openbox_pid" 2>/dev/null; then break; fi
+                    if ! kill -0 "${'$'}openbox_pid" 2>/dev/null; then break; fi
                     sleep 0.25
-                    i=$((i + 1))
+                    i=${'$'}((i + 1))
                 done
                 if ! wm_is_running; then
                     cat /tmp/mt-openbox.log 2>/dev/null || true
@@ -215,7 +215,7 @@ internal object LinuxDistroLauncher {
                 elif command -v pidof >/dev/null 2>&1; then
                     pidof tint2 >/dev/null 2>&1 && tint2_running=true
                 fi
-                if [ "$tint2_running" = false ]; then
+                if [ "${'$'}tint2_running" = false ]; then
                     nohup tint2 -c /root/.config/tint2/tint2rc >/tmp/mt-tint2.log 2>&1 </dev/null &
                     sleep 0.5
                     echo 'Tint2 taskbar launch requested.'
