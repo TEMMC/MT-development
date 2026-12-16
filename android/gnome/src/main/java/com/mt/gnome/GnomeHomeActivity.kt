@@ -1,5 +1,7 @@
 package com.mt.gnome
 
+import com.mt.os.x11.X11ServiceClient
+
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.Dialog
@@ -88,6 +90,39 @@ class GnomeHomeActivity : Activity() {
         }
     }
     private var screenReceiverRegistered = false
+    private var graphicsBootstrapStarted = false
+    private var graphicsBootstrapClient: X11ServiceClient? = null
+
+    /**
+     * Start the Android-hosted X11 server once on the first MT-Desk launch of
+     * each boot. The service stays alive after this Activity unbinds; Linux
+     * application launches can attach their own renderer later without paying
+     * the native X server startup cost again.
+     */
+    private fun startGraphicsBootstrapIfNeeded() {
+        if (graphicsBootstrapStarted) return
+        val bootCount = try {
+            Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT).toLong()
+        } catch (_: Exception) { -1L }
+        val bootIdentity = if (bootCount >= 0L) bootCount
+            else System.currentTimeMillis() - android.os.SystemClock.elapsedRealtime()
+        if (prefs.getLong("graphics_server_boot_identity", Long.MIN_VALUE) == bootIdentity) return
+        graphicsBootstrapStarted = true
+        val client = X11ServiceClient(this, { connection, logcat ->
+            try { connection.close() } catch (_: Exception) {}
+            try { logcat?.close() } catch (_: Exception) {}
+            prefs.edit().putLong("graphics_server_boot_identity", bootIdentity).apply()
+            graphicsBootstrapClient?.disconnect()
+            graphicsBootstrapClient = null
+        }, { _, _ ->
+            // Do not interrupt the desktop or show a blocking dependency screen.
+            // Leave the marker unset so a later MT-Desk process start can retry.
+            graphicsBootstrapClient?.disconnect()
+            graphicsBootstrapClient = null
+        })
+        graphicsBootstrapClient = client
+        client.connect()
+    }
     private val distroIds = listOf("alpine", "debian", "ubuntu", "arch", "fedora", "void", "kali", "nixos", "gentoo", "opensuse", "rocky", "openwrt")
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -111,6 +146,7 @@ class GnomeHomeActivity : Activity() {
         window.statusBarColor = themeColors()[0]
         window.navigationBarColor = themeColors()[0]
         enterDesktopMode()
+        startGraphicsBootstrapIfNeeded()
         buildDesktop()
         loadApps()
         linuxApps = loadCachedLinuxApps()
