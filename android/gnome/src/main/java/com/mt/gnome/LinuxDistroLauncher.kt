@@ -136,18 +136,54 @@ internal object LinuxDistroLauncher {
      * It manages Linux windows without requiring a nested desktop compositor.
      */
     fun startX11WindowManager(id: String): Pair<Int, String> {
+        // The Android-hosted X server can outlive individual Linux app windows.
+        // Reuse the window manager already attached to :0 instead of starting a
+        // second WM (Openbox exits with "a window manager is already running").
         val command = """
             set -eu
             export HOME=/root USER=root LOGNAME=root DISPLAY=:0
             unset WAYLAND_DISPLAY XAUTHORITY
+            command -v xsetroot >/dev/null 2>&1 || { echo 'xsetroot is not installed'; exit 127; }
             command -v openbox >/dev/null 2>&1 || { echo 'Openbox is not installed'; exit 127; }
-            command -v tint2 >/dev/null 2>&1 || { echo 'tint2 taskbar is not installed'; exit 127; }
+            command -v tint2 >/dev/null 2>&1 || echo 'Tint2 is unavailable; continuing without a taskbar.'
             xsetroot -solid '#172033'
-            if ! ps -A | grep -q '[o]penbox'; then
-                nohup openbox --sm-disable >/tmp/mt-openbox.log 2>&1 </dev/null &
+
+            wm_is_running() {
+                if command -v xprop >/dev/null 2>&1; then
+                    wm_check=$(xprop -root _NET_SUPPORTING_WM_CHECK 2>/dev/null || true)
+                    case "$wm_check" in
+                        *"window id #"*) return 0 ;;
+                    esac
+                fi
+                if command -v pgrep >/dev/null 2>&1; then
+                    pgrep -x openbox >/dev/null 2>&1 && return 0
+                elif command -v pidof >/dev/null 2>&1; then
+                    pidof openbox >/dev/null 2>&1 && return 0
+                fi
+                return 1
+            }
+
+            if wm_is_running; then
+                echo 'An X11 window manager is already active on :0; reusing it.'
             else
-                echo 'Openbox already running'
+                rm -f /tmp/mt-openbox.log
+                nohup openbox --sm-disable >/tmp/mt-openbox.log 2>&1 </dev/null &
+                openbox_pid=$!
+                i=0
+                while [ "$i" -lt 20 ]; do
+                    if wm_is_running; then break; fi
+                    if ! kill -0 "$openbox_pid" 2>/dev/null; then break; fi
+                    sleep 0.25
+                    i=$((i + 1))
+                done
+                if ! wm_is_running; then
+                    cat /tmp/mt-openbox.log 2>/dev/null || true
+                    echo 'Openbox did not become the active X11 window manager.'
+                    exit 1
+                fi
+                echo 'Openbox is active on :0.'
             fi
+
             mkdir -p /root/.config/tint2
             cat > /root/.config/tint2/tint2rc <<'MTTINT2'
             panel_items = T
@@ -172,18 +208,24 @@ internal object LinuxDistroLauncher {
             taskbar_sort_order = none
             urgent_nb_of_blink = 7
             MTTINT2
-            if ! ps -A | grep -q '[t]int2'; then
-                nohup tint2 -c /root/.config/tint2/tint2rc >/tmp/mt-tint2.log 2>&1 </dev/null &
-            else
-                echo 'Tint2 taskbar already running'
+
+            if command -v tint2 >/dev/null 2>&1; then
+                tint2_running=false
+                if command -v pgrep >/dev/null 2>&1; then
+                    pgrep -x tint2 >/dev/null 2>&1 && tint2_running=true
+                elif command -v pidof >/dev/null 2>&1; then
+                    pidof tint2 >/dev/null 2>&1 && tint2_running=true
+                fi
+                if [ "$tint2_running" = false ]; then
+                    nohup tint2 -c /root/.config/tint2/tint2rc >/tmp/mt-tint2.log 2>&1 </dev/null &
+                    sleep 0.5
+                    echo 'Tint2 taskbar launch requested.'
+                else
+                    echo 'Tint2 is already running; reusing the existing taskbar.'
+                fi
             fi
-            sleep 1
-            if ! ps -A | grep -q '[o]penbox'; then
-                cat /tmp/mt-openbox.log 2>/dev/null || true
-                echo 'Openbox exited during startup'
-                exit 1
-            fi
-            echo 'Openbox and XFCE-style top taskbar are running.'
+            xsetroot -solid '#172033'
+            echo 'X11 window manager startup completed.'
         """.trimIndent()
         return runCommand(id, command, 30)
     }
