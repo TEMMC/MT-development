@@ -150,7 +150,7 @@ internal object LinuxDistroLauncher {
 
             wm_is_running() {
                 if command -v xprop >/dev/null 2>&1; then
-                    wm_check=$(xprop -root _NET_SUPPORTING_WM_CHECK 2>/dev/null || true)
+                    wm_check=${'(xprop -root _NET_SUPPORTING_WM_CHECK 2>/dev/null || true)
                     case "$wm_check" in
                         *"window id #"*) return 0 ;;
                     esac
@@ -217,6 +217,408 @@ internal object LinuxDistroLauncher {
                     pidof tint2 >/dev/null 2>&1 && tint2_running=true
                 fi
                 if [ "$tint2_running" = false ]; then
+                    nohup tint2 -c /root/.config/tint2/tint2rc >/tmp/mt-tint2.log 2>&1 </dev/null &
+                    sleep 0.5
+                    echo 'Tint2 taskbar launch requested.'
+                else
+                    echo 'Tint2 is already running; reusing the existing taskbar.'
+                fi
+            fi
+            xsetroot -solid '#172033'
+            echo 'X11 window manager startup completed.'
+        """.trimIndent()
+        return runCommand(id, command, 30)
+    }
+}(xprop -root _NET_SUPPORTING_WM_CHECK 2>/dev/null || true)
+                    case "${'wm_check" in
+                        *"window id #"*) return 0 ;;
+                    esac
+                fi
+                if command -v pgrep >/dev/null 2>&1; then
+                    pgrep -x openbox >/dev/null 2>&1 && return 0
+                elif command -v pidof >/dev/null 2>&1; then
+                    pidof openbox >/dev/null 2>&1 && return 0
+                fi
+                return 1
+            }
+
+            if wm_is_running; then
+                echo 'An X11 window manager is already active on :0; reusing it.'
+            else
+                rm -f /tmp/mt-openbox.log
+                nohup openbox --sm-disable >/tmp/mt-openbox.log 2>&1 </dev/null &
+                openbox_pid=$!
+                i=0
+                while [ "$i" -lt 20 ]; do
+                    if wm_is_running; then break; fi
+                    if ! kill -0 "$openbox_pid" 2>/dev/null; then break; fi
+                    sleep 0.25
+                    i=$((i + 1))
+                done
+                if ! wm_is_running; then
+                    cat /tmp/mt-openbox.log 2>/dev/null || true
+                    echo 'Openbox did not become the active X11 window manager.'
+                    exit 1
+                fi
+                echo 'Openbox is active on :0.'
+            fi
+
+            mkdir -p /root/.config/tint2
+            cat > /root/.config/tint2/tint2rc <<'MTTINT2'
+            panel_items = T
+            panel_position = top center horizontal
+            panel_size = 100% 34
+            panel_margin = 0 0
+            panel_padding = 5 3 5
+            panel_background_id = 1
+            rounded = 0
+            border_width = 0
+            background_color = #202838 92
+            border_color = #202838 0
+            taskbar_mode = multi_desktop
+            taskbar_padding = 3 2 3
+            taskbar_background_id = 0
+            taskbar_active_background_id = 2
+            taskbar_name = 0
+            task_icon = 1
+            task_text = 1
+            task_width = 180
+            task_centered = 0
+            taskbar_sort_order = none
+            urgent_nb_of_blink = 7
+            MTTINT2
+
+            if command -v tint2 >/dev/null 2>&1; then
+                tint2_running=false
+                if command -v pgrep >/dev/null 2>&1; then
+                    pgrep -x tint2 >/dev/null 2>&1 && tint2_running=true
+                elif command -v pidof >/dev/null 2>&1; then
+                    pidof tint2 >/dev/null 2>&1 && tint2_running=true
+                fi
+                if [ "$tint2_running" = false ]; then
+                    nohup tint2 -c /root/.config/tint2/tint2rc >/tmp/mt-tint2.log 2>&1 </dev/null &
+                    sleep 0.5
+                    echo 'Tint2 taskbar launch requested.'
+                else
+                    echo 'Tint2 is already running; reusing the existing taskbar.'
+                fi
+            fi
+            xsetroot -solid '#172033'
+            echo 'X11 window manager startup completed.'
+        """.trimIndent()
+        return runCommand(id, command, 30)
+    }
+}wm_check" in
+                        *"window id #"*) return 0 ;;
+                    esac
+                fi
+                if command -v pgrep >/dev/null 2>&1; then
+                    pgrep -x openbox >/dev/null 2>&1 && return 0
+                elif command -v pidof >/dev/null 2>&1; then
+                    pidof openbox >/dev/null 2>&1 && return 0
+                fi
+                return 1
+            }
+
+            if wm_is_running; then
+                echo 'An X11 window manager is already active on :0; reusing it.'
+            else
+                rm -f /tmp/mt-openbox.log
+                nohup openbox --sm-disable >/tmp/mt-openbox.log 2>&1 </dev/null &
+                openbox_pid=${'!
+                i=0
+                while [ "$i" -lt 20 ]; do
+                    if wm_is_running; then break; fi
+                    if ! kill -0 "$openbox_pid" 2>/dev/null; then break; fi
+                    sleep 0.25
+                    i=$((i + 1))
+                done
+                if ! wm_is_running; then
+                    cat /tmp/mt-openbox.log 2>/dev/null || true
+                    echo 'Openbox did not become the active X11 window manager.'
+                    exit 1
+                fi
+                echo 'Openbox is active on :0.'
+            fi
+
+            mkdir -p /root/.config/tint2
+            cat > /root/.config/tint2/tint2rc <<'MTTINT2'
+            panel_items = T
+            panel_position = top center horizontal
+            panel_size = 100% 34
+            panel_margin = 0 0
+            panel_padding = 5 3 5
+            panel_background_id = 1
+            rounded = 0
+            border_width = 0
+            background_color = #202838 92
+            border_color = #202838 0
+            taskbar_mode = multi_desktop
+            taskbar_padding = 3 2 3
+            taskbar_background_id = 0
+            taskbar_active_background_id = 2
+            taskbar_name = 0
+            task_icon = 1
+            task_text = 1
+            task_width = 180
+            task_centered = 0
+            taskbar_sort_order = none
+            urgent_nb_of_blink = 7
+            MTTINT2
+
+            if command -v tint2 >/dev/null 2>&1; then
+                tint2_running=false
+                if command -v pgrep >/dev/null 2>&1; then
+                    pgrep -x tint2 >/dev/null 2>&1 && tint2_running=true
+                elif command -v pidof >/dev/null 2>&1; then
+                    pidof tint2 >/dev/null 2>&1 && tint2_running=true
+                fi
+                if [ "$tint2_running" = false ]; then
+                    nohup tint2 -c /root/.config/tint2/tint2rc >/tmp/mt-tint2.log 2>&1 </dev/null &
+                    sleep 0.5
+                    echo 'Tint2 taskbar launch requested.'
+                else
+                    echo 'Tint2 is already running; reusing the existing taskbar.'
+                fi
+            fi
+            xsetroot -solid '#172033'
+            echo 'X11 window manager startup completed.'
+        """.trimIndent()
+        return runCommand(id, command, 30)
+    }
+}!
+                i=0
+                while [ "${'i" -lt 20 ]; do
+                    if wm_is_running; then break; fi
+                    if ! kill -0 "$openbox_pid" 2>/dev/null; then break; fi
+                    sleep 0.25
+                    i=$((i + 1))
+                done
+                if ! wm_is_running; then
+                    cat /tmp/mt-openbox.log 2>/dev/null || true
+                    echo 'Openbox did not become the active X11 window manager.'
+                    exit 1
+                fi
+                echo 'Openbox is active on :0.'
+            fi
+
+            mkdir -p /root/.config/tint2
+            cat > /root/.config/tint2/tint2rc <<'MTTINT2'
+            panel_items = T
+            panel_position = top center horizontal
+            panel_size = 100% 34
+            panel_margin = 0 0
+            panel_padding = 5 3 5
+            panel_background_id = 1
+            rounded = 0
+            border_width = 0
+            background_color = #202838 92
+            border_color = #202838 0
+            taskbar_mode = multi_desktop
+            taskbar_padding = 3 2 3
+            taskbar_background_id = 0
+            taskbar_active_background_id = 2
+            taskbar_name = 0
+            task_icon = 1
+            task_text = 1
+            task_width = 180
+            task_centered = 0
+            taskbar_sort_order = none
+            urgent_nb_of_blink = 7
+            MTTINT2
+
+            if command -v tint2 >/dev/null 2>&1; then
+                tint2_running=false
+                if command -v pgrep >/dev/null 2>&1; then
+                    pgrep -x tint2 >/dev/null 2>&1 && tint2_running=true
+                elif command -v pidof >/dev/null 2>&1; then
+                    pidof tint2 >/dev/null 2>&1 && tint2_running=true
+                fi
+                if [ "$tint2_running" = false ]; then
+                    nohup tint2 -c /root/.config/tint2/tint2rc >/tmp/mt-tint2.log 2>&1 </dev/null &
+                    sleep 0.5
+                    echo 'Tint2 taskbar launch requested.'
+                else
+                    echo 'Tint2 is already running; reusing the existing taskbar.'
+                fi
+            fi
+            xsetroot -solid '#172033'
+            echo 'X11 window manager startup completed.'
+        """.trimIndent()
+        return runCommand(id, command, 30)
+    }
+}i" -lt 20 ]; do
+                    if wm_is_running; then break; fi
+                    if ! kill -0 "${'openbox_pid" 2>/dev/null; then break; fi
+                    sleep 0.25
+                    i=$((i + 1))
+                done
+                if ! wm_is_running; then
+                    cat /tmp/mt-openbox.log 2>/dev/null || true
+                    echo 'Openbox did not become the active X11 window manager.'
+                    exit 1
+                fi
+                echo 'Openbox is active on :0.'
+            fi
+
+            mkdir -p /root/.config/tint2
+            cat > /root/.config/tint2/tint2rc <<'MTTINT2'
+            panel_items = T
+            panel_position = top center horizontal
+            panel_size = 100% 34
+            panel_margin = 0 0
+            panel_padding = 5 3 5
+            panel_background_id = 1
+            rounded = 0
+            border_width = 0
+            background_color = #202838 92
+            border_color = #202838 0
+            taskbar_mode = multi_desktop
+            taskbar_padding = 3 2 3
+            taskbar_background_id = 0
+            taskbar_active_background_id = 2
+            taskbar_name = 0
+            task_icon = 1
+            task_text = 1
+            task_width = 180
+            task_centered = 0
+            taskbar_sort_order = none
+            urgent_nb_of_blink = 7
+            MTTINT2
+
+            if command -v tint2 >/dev/null 2>&1; then
+                tint2_running=false
+                if command -v pgrep >/dev/null 2>&1; then
+                    pgrep -x tint2 >/dev/null 2>&1 && tint2_running=true
+                elif command -v pidof >/dev/null 2>&1; then
+                    pidof tint2 >/dev/null 2>&1 && tint2_running=true
+                fi
+                if [ "$tint2_running" = false ]; then
+                    nohup tint2 -c /root/.config/tint2/tint2rc >/tmp/mt-tint2.log 2>&1 </dev/null &
+                    sleep 0.5
+                    echo 'Tint2 taskbar launch requested.'
+                else
+                    echo 'Tint2 is already running; reusing the existing taskbar.'
+                fi
+            fi
+            xsetroot -solid '#172033'
+            echo 'X11 window manager startup completed.'
+        """.trimIndent()
+        return runCommand(id, command, 30)
+    }
+}openbox_pid" 2>/dev/null; then break; fi
+                    sleep 0.25
+                    i=${'((i + 1))
+                done
+                if ! wm_is_running; then
+                    cat /tmp/mt-openbox.log 2>/dev/null || true
+                    echo 'Openbox did not become the active X11 window manager.'
+                    exit 1
+                fi
+                echo 'Openbox is active on :0.'
+            fi
+
+            mkdir -p /root/.config/tint2
+            cat > /root/.config/tint2/tint2rc <<'MTTINT2'
+            panel_items = T
+            panel_position = top center horizontal
+            panel_size = 100% 34
+            panel_margin = 0 0
+            panel_padding = 5 3 5
+            panel_background_id = 1
+            rounded = 0
+            border_width = 0
+            background_color = #202838 92
+            border_color = #202838 0
+            taskbar_mode = multi_desktop
+            taskbar_padding = 3 2 3
+            taskbar_background_id = 0
+            taskbar_active_background_id = 2
+            taskbar_name = 0
+            task_icon = 1
+            task_text = 1
+            task_width = 180
+            task_centered = 0
+            taskbar_sort_order = none
+            urgent_nb_of_blink = 7
+            MTTINT2
+
+            if command -v tint2 >/dev/null 2>&1; then
+                tint2_running=false
+                if command -v pgrep >/dev/null 2>&1; then
+                    pgrep -x tint2 >/dev/null 2>&1 && tint2_running=true
+                elif command -v pidof >/dev/null 2>&1; then
+                    pidof tint2 >/dev/null 2>&1 && tint2_running=true
+                fi
+                if [ "$tint2_running" = false ]; then
+                    nohup tint2 -c /root/.config/tint2/tint2rc >/tmp/mt-tint2.log 2>&1 </dev/null &
+                    sleep 0.5
+                    echo 'Tint2 taskbar launch requested.'
+                else
+                    echo 'Tint2 is already running; reusing the existing taskbar.'
+                fi
+            fi
+            xsetroot -solid '#172033'
+            echo 'X11 window manager startup completed.'
+        """.trimIndent()
+        return runCommand(id, command, 30)
+    }
+}((i + 1))
+                done
+                if ! wm_is_running; then
+                    cat /tmp/mt-openbox.log 2>/dev/null || true
+                    echo 'Openbox did not become the active X11 window manager.'
+                    exit 1
+                fi
+                echo 'Openbox is active on :0.'
+            fi
+
+            mkdir -p /root/.config/tint2
+            cat > /root/.config/tint2/tint2rc <<'MTTINT2'
+            panel_items = T
+            panel_position = top center horizontal
+            panel_size = 100% 34
+            panel_margin = 0 0
+            panel_padding = 5 3 5
+            panel_background_id = 1
+            rounded = 0
+            border_width = 0
+            background_color = #202838 92
+            border_color = #202838 0
+            taskbar_mode = multi_desktop
+            taskbar_padding = 3 2 3
+            taskbar_background_id = 0
+            taskbar_active_background_id = 2
+            taskbar_name = 0
+            task_icon = 1
+            task_text = 1
+            task_width = 180
+            task_centered = 0
+            taskbar_sort_order = none
+            urgent_nb_of_blink = 7
+            MTTINT2
+
+            if command -v tint2 >/dev/null 2>&1; then
+                tint2_running=false
+                if command -v pgrep >/dev/null 2>&1; then
+                    pgrep -x tint2 >/dev/null 2>&1 && tint2_running=true
+                elif command -v pidof >/dev/null 2>&1; then
+                    pidof tint2 >/dev/null 2>&1 && tint2_running=true
+                fi
+                if [ "${'tint2_running" = false ]; then
+                    nohup tint2 -c /root/.config/tint2/tint2rc >/tmp/mt-tint2.log 2>&1 </dev/null &
+                    sleep 0.5
+                    echo 'Tint2 taskbar launch requested.'
+                else
+                    echo 'Tint2 is already running; reusing the existing taskbar.'
+                fi
+            fi
+            xsetroot -solid '#172033'
+            echo 'X11 window manager startup completed.'
+        """.trimIndent()
+        return runCommand(id, command, 30)
+    }
+}tint2_running" = false ]; then
                     nohup tint2 -c /root/.config/tint2/tint2rc >/tmp/mt-tint2.log 2>&1 </dev/null &
                     sleep 0.5
                     echo 'Tint2 taskbar launch requested.'
