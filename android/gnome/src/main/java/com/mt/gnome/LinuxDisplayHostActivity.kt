@@ -360,8 +360,12 @@ class LinuxDisplayHostActivity : Activity() {
             val reportedBootCount = try { android.provider.Settings.Global.getInt(contentResolver, android.provider.Settings.Global.BOOT_COUNT).toLong() } catch (_: Exception) { -1L }
             // Samsung builds may not expose BOOT_COUNT. This fallback is stable
             // during a boot and changes after the next restart.
-            val bootIdentity = if (reportedBootCount >= 0L) reportedBootCount
-                else System.currentTimeMillis() - SystemClock.elapsedRealtime()
+            val bootIdentity = if (reportedBootCount >= 0L) reportedBootCount else try {
+                java.io.File("/proc/sys/kernel/random/boot_id").readText().trim().hashCode().toLong()
+            } catch (_: Exception) {
+                // Rounded boot-time fallback avoids millisecond sampling jitter.
+                (System.currentTimeMillis() - SystemClock.elapsedRealtime()) / 60_000L
+            }
             val provisionKey = "linux_graphics_ready_" + distro + "_x11"
             val backendPrefs = getSharedPreferences(PREFS, MODE_PRIVATE)
             val provisionCached = backendPrefs.getLong(provisionKey, Long.MIN_VALUE) == bootIdentity
