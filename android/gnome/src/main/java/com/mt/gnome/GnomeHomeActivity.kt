@@ -50,6 +50,11 @@ import org.json.JSONArray
 import org.json.JSONObject
 import com.mt.gnome.window.MTWindowManager
 import com.mt.gnome.window.MTManagedDialog
+import com.mt.gnome.plugins.MTAppDescriptor
+import com.mt.gnome.plugins.MTAppFactory
+import com.mt.gnome.plugins.MTAppRegistration
+import com.mt.gnome.plugins.MTAppRegistry
+import com.mt.gnome.plugins.MTAppsHost
 
 class GnomeHomeActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("mt_gnome", MODE_PRIVATE) }
@@ -58,6 +63,8 @@ class GnomeHomeActivity : Activity() {
     private var desktopHost: FrameLayout? = null
     private var desktopLayer: LinearLayout? = null
     private var mtWindowManager: MTWindowManager? = null
+    private val mtAppRegistry = MTAppRegistry()
+    private var mtAppsHost: MTAppsHost? = null
     private lateinit var appGrid: GridLayout
     private lateinit var search: EditText
     private lateinit var clock: TextView
@@ -157,6 +164,8 @@ class GnomeHomeActivity : Activity() {
         enterDesktopMode()
         startGraphicsBootstrapIfNeeded()
         buildDesktop()
+        mtAppsHost = MTAppsHost(this, requireNotNull(mtWindowManager), mtAppRegistry)
+        registerBuiltinMTApps()
         loadApps()
         linuxApps = loadCachedLinuxApps()
         lastLinuxScanAt = prefs.getLong("linux_apps_scan_time", 0L)
@@ -709,8 +718,63 @@ class GnomeHomeActivity : Activity() {
             }.show()
     }
 
+    private fun registerBuiltinMTApps() {
+        if (mtAppRegistry.find("mt.settings") != null) return
+        mtAppsHost?.register(
+            MTAppRegistration(
+                MTAppDescriptor(
+                    id = "mt.settings",
+                    name = "MT Settings",
+                    version = "1.0.0",
+                    description = "Configure the MT-Desk desktop"
+                ),
+                MTAppFactory { context ->
+                    LinearLayout(context).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(dp(18), dp(18), dp(18), dp(18))
+                        setBackgroundColor(Color.rgb(20, 29, 43))
+                        addView(label("MT Settings", 19, Color.WHITE, true))
+                        addView(label("Open the full desktop control center in its own managed window.", 12, muted))
+                        addView(Button(context).apply {
+                            text = "Open MT Settings"
+                            isAllCaps = false
+                            setOnClickListener { showAppearance() }
+                        })
+                    }
+                }
+            )
+        )
+    }
+
+    private fun showMTApps() {
+        val host = mtAppsHost ?: return toast("MT Apps host is not ready yet")
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            setBackgroundColor(Color.rgb(20, 29, 43))
+            addView(label("MT Apps", 19, Color.WHITE, true))
+            addView(label("Installed MT-Desk extensions", 11, muted).apply {
+                setPadding(0, dp(3), 0, dp(10))
+            })
+        }
+        host.descriptors().forEach { app ->
+            content.addView(Button(this).apply {
+                text = app.name
+                isAllCaps = false
+                setOnClickListener {
+                    try { host.launch(app.id) }
+                    catch (error: Exception) { toast("Could not open ${app.name}: ${error.message}") }
+                }
+            }, LinearLayout.LayoutParams(-1, dp(44)).apply { bottomMargin = dp(6) })
+        }
+        mtWindowManager?.open(
+            MTWindowManager.WindowSpec("mt.apps", "MT Apps", 380, 420),
+            content
+        )
+    }
+
     private fun showDesktopMenu(anchor: View) {
-        val items = arrayOf("Applications", "Files", "Desktop settings", "Refresh Linux apps", "Workspaces", "Linux graphics diagnostics", "System settings")
+        val items = arrayOf("Applications", "Files", "Desktop settings", "Refresh Linux apps", "Workspaces", "Linux graphics diagnostics", "System settings", "MT Apps")
         AlertDialog.Builder(this).setTitle("MT-Desk").setItems(items) { _, which ->
             when (which) {
                 0 -> showApplicationDrawer()
@@ -720,6 +784,7 @@ class GnomeHomeActivity : Activity() {
                 4 -> showWorkspaceSwitcher()
                 5 -> startActivity(Intent(this, LinuxGraphicsTestActivity::class.java))
                 6 -> startActivity(Intent(Settings.ACTION_SETTINGS))
+                7 -> showMTApps()
             }
         }.show()
     }
