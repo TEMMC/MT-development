@@ -36,6 +36,7 @@ import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.GridLayout
+import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -47,11 +48,16 @@ import java.util.Date
 import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
+import com.mt.gnome.window.MTWindowManager
+import com.mt.gnome.window.MTManagedDialog
 
 class GnomeHomeActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("mt_gnome", MODE_PRIVATE) }
     private val muted = Color.rgb(174, 180, 199)
     private lateinit var desktop: LinearLayout
+    private var desktopHost: FrameLayout? = null
+    private var desktopLayer: LinearLayout? = null
+    private var mtWindowManager: MTWindowManager? = null
     private lateinit var appGrid: GridLayout
     private lateinit var search: EditText
     private lateinit var clock: TextView
@@ -319,6 +325,24 @@ class GnomeHomeActivity : Activity() {
 
     private fun workspacePrefKey(base: String, workspace: Int = activeWorkspace): String = "workspace_${workspace}_${base}"
 
+    /**
+     * Keep one MT-Desk-owned desktop root alive. Rebuilding the wallpaper and
+     * desktop shortcuts replaces only the background layer; open MT windows
+     * and their taskbar entries survive those refreshes.
+     */
+    private fun installDesktopRoot() {
+        val host = desktopHost ?: FrameLayout(this).also {
+            desktopHost = it
+            setContentView(it)
+        }
+        desktopLayer?.let { host.removeView(it) }
+        desktopLayer = desktop
+        host.addView(desktop, 0, FrameLayout.LayoutParams(-1, -1))
+        if (mtWindowManager == null) {
+            mtWindowManager = MTWindowManager(this, host)
+        }
+    }
+
     private fun buildDesktop() {
         desktop = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -473,7 +497,7 @@ class GnomeHomeActivity : Activity() {
             topMargin = dp(3)
             bottomMargin = dp(2)
         })
-        setContentView(desktop)
+        installDesktopRoot()
     }
 
     private fun addAndroidDesktopIcon(grid: GridLayout, info: ResolveInfo, key: String) {
@@ -1463,7 +1487,7 @@ class GnomeHomeActivity : Activity() {
     }
 
     private fun showAppearance() {
-        val dialog = Dialog(this)
+        val dialog = MTManagedDialog(this, requireNotNull(mtWindowManager), "mt.settings", "MT Settings")
         val cyberAccent = Color.rgb(65, 232, 166)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
