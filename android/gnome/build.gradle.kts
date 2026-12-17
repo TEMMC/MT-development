@@ -60,6 +60,7 @@ android {
 }
 
 dependencies {
+    testImplementation("junit:junit:4.13.2")
     // This MT-Desk host currently uses the bundled upstream Termux:X11 JNI ABI
     // (CmdEntryPoint + LorieView). Do not package MagicDesk's separate X11 ABI
     // under the same libXlorie.so name: it exports X11Session/X11Server JNI,
