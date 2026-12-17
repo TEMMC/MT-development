@@ -34,6 +34,33 @@ The app also provides Settings → System & Security → **Magisk BusyBox check*
 
 BusyBox is a utility collection, not a security boundary. It does not grant root permission or make shell commands inherently safe. Linux application launch continues to use a private mount namespace and a separate `devpts` instance; do not bind the Android host's complete `/dev` or share its PTY.
 
+## MT-Desk native window and MT Apps work
+
+The `feat/mt-desk-native-window-manager` branch introduces the first reusable
+in-process window-manager component and the versioned MT Apps registration
+contract:
+
+- `MTWindowManager` owns view-backed windows, focus, taskbar restore, minimize,
+  maximize, close and title-bar dragging.
+- `MTAppRegistry` registers MT Apps by stable ID, rejects duplicates and
+  incompatible API versions, and exposes a sorted descriptor list.
+- Registry regression tests run as part of the MT-Desk Gradle unit-test task.
+
+**Integration status:** these components are a foundation, not a claim that the
+desktop has completed its migration. The current launcher still calls
+`setContentView(desktop)`, MT Settings still uses an Android `Dialog`, and
+`LinuxDisplayHostActivity` still owns the Termux:X11 `LorieView`. The Linux
+renderer has not yet been refactored into an attachable in-process surface.
+Consequently, Linux apps are not yet MT-window-managed and this branch must not
+be described as delivering full Android/Linux unified multitasking or fully
+native MT Settings.
+
+The Linux launcher now initializes a persistent per-distro session D-Bus socket
+at `/run/user/0/bus` before X11 GTK launches and changes the terminal shortcut
+to request real GNOME Terminal rather than silently substituting xterm. Debian
+X11 provisioning includes D-Bus, Thunar and xfconf dependencies. These shell
+changes still require a device test against the installed Debian rootfs.
+
 ## Graphics architecture: X11 and Wayland
 
 The Android project packages both pinned MagicDesk graphics engines:
