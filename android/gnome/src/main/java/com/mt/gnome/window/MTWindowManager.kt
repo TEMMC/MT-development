@@ -108,6 +108,15 @@ class MTWindowManager(
             focus()
         }
 
+        fun updateLayout(width: Int, height: Int, x: Int, y: Int) {
+            val lp = frame.layoutParams as FrameLayout.LayoutParams
+            lp.width = width
+            lp.height = height
+            lp.leftMargin = x.coerceAtLeast(0)
+            lp.topMargin = y.coerceAtLeast(0)
+            frame.layoutParams = lp
+        }
+
         fun close() {
             desktop.removeView(frame)
             taskbar.removeView(task)
