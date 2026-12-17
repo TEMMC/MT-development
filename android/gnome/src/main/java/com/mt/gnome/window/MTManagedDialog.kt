@@ -43,6 +43,10 @@ class MTManagedDialog(
             val current = attributes
             current.width = width
             current.height = height
+            if (width == -1 && height == -1) {
+                current.x = 0
+                current.y = 0
+            }
             attributes = current
         }
 
