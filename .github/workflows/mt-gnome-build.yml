@@ -2,10 +2,11 @@ name: MT-Desk Android launcher
 
 on:
   push:
-    branches: [ main, fix/mt-gnome-pty-isolation, feature/mt-gnome-x11-wayland, feat/mt-desk-native-window-manager ]
+    branches: [ main, fix/mt-gnome-pty-isolation, feature/mt-gnome-x11-wayland, feat/mt-desk-native-window-manager, feat/mt-terminal-gnome-plugin ]
     paths:
       - ".gitmodules"
       - "vendor/magicdesk"
+      - "vendor/mt-terminal/**"
       - ".github/workflows/mt-gnome-build.yml"
       - "android/settings.gradle.kts"
       - "android/build.gradle.kts"
@@ -38,6 +39,17 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
+      - name: Verify pinned GNOME Terminal upstream source
+        run: |
+          set -euo pipefail
+          SRC=vendor/mt-terminal/gnome-terminal
+          test -f "$SRC/meson.build"
+          test -f "$SRC/COPYING"
+          grep -q "GNU GENERAL PUBLIC LICENSE" "$SRC/COPYING"
+          test "$(git -C "$SRC" rev-parse HEAD)" = "18605d5d69940fc6bf46e563bf193efadd4f7f41"
+          grep -q 'id = "mt.terminal"' android/gnome/src/main/java/com/mt/gnome/GnomeHomeActivity.kt
+          test -f android/gnome/src/main/java/com/mt/gnome/plugins/MTTerminalAppView.kt
+          echo "Pinned GNOME Terminal GPL source and MT Apps plugin entry verified."
       - name: Install Android and native build dependencies
         run: |
           set -euo pipefail
