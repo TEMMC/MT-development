@@ -41,19 +41,24 @@ in-process window-manager component and the versioned MT Apps registration
 contract:
 
 - `MTWindowManager` owns view-backed windows, focus, taskbar restore, minimize,
-  maximize, close and title-bar dragging.
+  maximize, close, title-bar dragging and touch resizing.
+- The desktop keeps one root `FrameLayout`; desktop refreshes replace only the
+  wallpaper/shortcut layer so managed windows can remain open.
+- MT Settings now uses an `MTManagedDialog` adapter backed by MTWindowManager,
+  not an Android `Dialog`.
 - `MTAppRegistry` registers MT Apps by stable ID, rejects duplicates and
-  incompatible API versions, and exposes a sorted descriptor list.
-- Registry regression tests run as part of the MT-Desk Gradle unit-test task.
+  incompatible API versions; `MTAppsHost` launches registered plugin Views as
+  independent managed windows. The built-in MT Settings entry is exposed in the
+  MT Apps menu.
+- Registry regression tests are wired into the MT-Desk Gradle unit-test task.
 
-**Integration status:** these components are a foundation, not a claim that the
-desktop has completed its migration. The current launcher still calls
-`setContentView(desktop)`, MT Settings still uses an Android `Dialog`, and
-`LinuxDisplayHostActivity` still owns the Termux:X11 `LorieView`. The Linux
-renderer has not yet been refactored into an attachable in-process surface.
-Consequently, Linux apps are not yet MT-window-managed and this branch must not
-be described as delivering full Android/Linux unified multitasking or fully
-native MT Settings.
+**Integration status:** the Linux GUI renderer still runs in
+`LinuxDisplayHostActivity`; its `LorieView` and Linux session lifecycle have
+not yet been refactored into an attachable in-process surface. Linux apps are
+therefore not yet hosted as MT windows. The MT Apps registry is an in-process
+extension API; a secure on-device plugin package installer, signature
+verification and permission UI are not yet implemented. Full keyboard/mouse
+routing into embedded Linux surfaces also remains pending.
 
 The Linux launcher now initializes a persistent per-distro session D-Bus socket
 at `/run/user/0/bus` before X11 GTK launches and changes the terminal shortcut
