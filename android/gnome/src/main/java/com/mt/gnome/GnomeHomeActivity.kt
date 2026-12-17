@@ -55,6 +55,7 @@ import com.mt.gnome.plugins.MTAppFactory
 import com.mt.gnome.plugins.MTAppRegistration
 import com.mt.gnome.plugins.MTAppRegistry
 import com.mt.gnome.plugins.MTAppsHost
+import com.mt.gnome.plugins.MTTerminalAppView
 
 class GnomeHomeActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("mt_gnome", MODE_PRIVATE) }
@@ -719,8 +720,7 @@ class GnomeHomeActivity : Activity() {
     }
 
     private fun registerBuiltinMTApps() {
-        if (mtAppRegistry.find("mt.settings") != null) return
-        mtAppsHost?.register(
+        if (mtAppRegistry.find("mt.settings") == null) mtAppsHost?.register(
             MTAppRegistration(
                 MTAppDescriptor(
                     id = "mt.settings",
@@ -744,6 +744,41 @@ class GnomeHomeActivity : Activity() {
                 }
             )
         )
+        if (mtAppRegistry.find("mt.terminal") == null) mtAppsHost?.register(
+            MTAppRegistration(
+                MTAppDescriptor(
+                    id = "mt.terminal",
+                    name = "MT Terminal",
+                    version = "1.0.0",
+                    description = "GNOME Terminal for the selected Linux distribution",
+                    icon = "terminal"
+                ),
+                MTAppFactory { context ->
+                    MTTerminalAppView(
+                        context,
+                        onLaunch = { launchGnomeTerminalFromMTApp() },
+                        onManageDistributions = { startActivity(Intent(this, DistroCatalogActivity::class.java)) }
+                    )
+                }
+            )
+        )
+    }
+
+    /** Launch the real GNOME Terminal desktop entry from an installed distro. */
+    private fun launchGnomeTerminalFromMTApp() {
+        val selected = prefs.getString("active_distro", null)
+        val app = linuxApps.firstOrNull {
+            (selected == null || it.distro == selected) &&
+                (it.exec.contains("gnome-terminal") || it.desktopId.contains("gnome-terminal", true))
+        } ?: linuxApps.firstOrNull {
+            it.exec.contains("gnome-terminal") || it.desktopId.contains("gnome-terminal", true)
+        }
+        if (app != null) {
+            launchLinuxApp(app)
+        } else {
+            toast("GNOME Terminal is not installed in an available Linux distribution. Open Linux Distributions to install it.")
+            startActivity(Intent(this, DistroCatalogActivity::class.java))
+        }
     }
 
     private fun showMTApps() {
