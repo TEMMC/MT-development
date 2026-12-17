@@ -2,7 +2,7 @@ name: MT-Desk Android launcher
 
 on:
   push:
-    branches: [ main, fix/mt-gnome-pty-isolation, feature/mt-gnome-x11-wayland ]
+    branches: [ main, fix/mt-gnome-pty-isolation, feature/mt-gnome-x11-wayland, feat/mt-desk-native-window-manager ]
     paths:
       - ".gitmodules"
       - "vendor/magicdesk"
@@ -179,6 +179,7 @@ jobs:
           ./gradlew --no-daemon --stacktrace \
             :x11-runtime:testDebugUnitTest \
             :wayland-runtime:testDebugUnitTest \
+            :gnome:testDebugUnitTest \
             :wayland-runtime:lintDebug
       - name: Build MT-Desk debug APK with both graphics runtimes
         working-directory: android
