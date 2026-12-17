@@ -350,14 +350,18 @@ internal object LinuxDistroLauncher {
             test -s /run/user/0/mt-xwayland-display || { echo 'Xwayland display is unavailable'; exit 125; }
             export HOME=/root USER=root LOGNAME=root
             export XDG_RUNTIME_DIR=/run/user/0 WAYLAND_DISPLAY=wayland-0 XDG_SESSION_TYPE=wayland
+            mkdir -p /run/user/0 && chmod 700 /run/user/0
+            command -v dbus-daemon >/dev/null 2>&1 || { echo 'D-Bus session daemon is missing'; exit 127; }
+            if [ ! -S /run/user/0/bus ]; then
+                rm -f /run/user/0/bus
+                dbus-daemon --session --address=unix:path=/run/user/0/bus --fork --nopidfile
+            fi
+            export DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/0/bus
             export GDK_BACKEND=wayland,x11 QT_QPA_PLATFORM='wayland;xcb' SDL_VIDEODRIVER=wayland,x11
             export DISPLAY=${'$'}(cat /run/user/0/mt-xwayland-display)
             command -v gnome-terminal >/dev/null 2>&1 || { echo 'gnome-terminal executable not found'; exit 127; }
-            if command -v dbus-run-session >/dev/null 2>&1; then
-                nohup dbus-run-session -- gnome-terminal >/tmp/mt-desk-terminal.log 2>&1 </dev/null &
-            else
-                nohup gnome-terminal >/tmp/mt-desk-terminal.log 2>&1 </dev/null &
-            fi
+            test -S /run/user/0/bus || { echo 'D-Bus session bus could not be started'; exit 125; }
+            nohup env DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/0/bus gnome-terminal --window --wait >/tmp/mt-desk-terminal.log 2>&1 </dev/null &
             launch_pid=${'$'}!
             sleep 1
             if ! kill -0 "${'$'}launch_pid" 2>/dev/null; then
@@ -404,11 +408,8 @@ internal object LinuxDistroLauncher {
                 nohup env DISPLAY=${'$'}DISPLAY GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb SDL_VIDEODRIVER=x11 xterm -title 'MT-Desk Linux terminal' -e /bin/sh -lc ${quote(terminalCommand)} >/tmp/mt-desk-wayland-app.log 2>&1 </dev/null &
             else
                 command -v gtk-launch >/dev/null 2>&1 || { echo 'gtk-launch is not installed'; exit 127; }
-                if command -v dbus-run-session >/dev/null 2>&1; then
-                    nohup dbus-run-session -- gtk-launch '${safe}' >/tmp/mt-desk-wayland-app.log 2>&1 </dev/null &
-                else
-                    nohup gtk-launch '${safe}' >/tmp/mt-desk-wayland-app.log 2>&1 </dev/null &
-                fi
+                test -S /run/user/0/bus || { echo 'D-Bus session bus is unavailable'; exit 125; }
+                nohup env DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/0/bus gtk-launch '${safe}' >/tmp/mt-desk-wayland-app.log 2>&1 </dev/null &
             fi
             launch_pid=${'$'}!
             sleep 1
