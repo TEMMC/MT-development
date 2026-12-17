@@ -231,7 +231,7 @@ class MTWindowManager(
             setOnTouchListener { _, event ->
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
-                        focus()
+                        handle.focus()
                         resizeStartX = event.rawX
                         resizeStartY = event.rawY
                         val p = frame.layoutParams as FrameLayout.LayoutParams
@@ -240,7 +240,7 @@ class MTWindowManager(
                         true
                     }
                     MotionEvent.ACTION_MOVE -> {
-                        if (!maximized) {
+                        if (!handle.maximized) {
                             val p = frame.layoutParams as FrameLayout.LayoutParams
                             p.width = max(dp(spec.minWidthDp), resizeStartWidth + (event.rawX - resizeStartX).toInt())
                                 .coerceAtMost((desktop.width - p.leftMargin).coerceAtLeast(dp(spec.minWidthDp)))
