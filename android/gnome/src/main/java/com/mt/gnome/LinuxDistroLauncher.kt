@@ -22,21 +22,33 @@ internal object LinuxDistroLauncher {
         mkdir -p /run/user/0 /tmp/.X11-unix
         chmod 700 /run/user/0
         chmod 1777 /tmp/.X11-unix
+        # Keep one private session bus alive for GTK, GNOME Terminal, Thunar,
+        # xfconf and accessibility activation. A short-lived dbus-run-session
+        # tears the bus down while desktop services still need it.
+        if command -v dbus-daemon >/dev/null 2>&1; then
+            if [ ! -S /run/user/0/bus ]; then
+                rm -f /run/user/0/bus
+                dbus-daemon --session --address=unix:path=/run/user/0/bus --fork --nopidfile
+            fi
+            export DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/0/bus
+        fi
     """.trimIndent()
 
     fun launchGnomeTerminal(id: String): Pair<Int, String> {
         val command = """
             set -e
             ${displayEnvironment()}
-            command -v xterm >/dev/null 2>&1 || { echo 'xterm is not installed'; exit 127; }
-            nohup env DISPLAY=:0 GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb xterm -title 'MT-Desk Linux Terminal' -fa Monospace -fs 12 -e /bin/sh -l >/tmp/mt-desk-terminal.log 2>&1 </dev/null &
+            command -v gnome-terminal >/dev/null 2>&1 || { echo 'GNOME Terminal is not installed; install it from the MT Apps catalogue'; exit 127; }
+            command -v dbus-daemon >/dev/null 2>&1 || { echo 'D-Bus session daemon is missing; install dbus-daemon'; exit 127; }
+            test -S /run/user/0/bus || { echo 'D-Bus session bus could not be started'; exit 125; }
+            nohup env DISPLAY=:0 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/0/bus GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb gnome-terminal --window --wait >/tmp/mt-desk-terminal.log 2>&1 </dev/null &
             launch_pid=${'$'}!
             sleep 1
             if ! kill -0 "${'$'}launch_pid" 2>/dev/null; then
                 cat /tmp/mt-desk-terminal.log 2>/dev/null || true
                 exit 1
             fi
-            echo 'xterm terminal process started'
+            echo 'GNOME Terminal process started with the persistent MT-Desk D-Bus session'
         """.trimIndent()
         return runCommand(id, command, 45)
     }
@@ -51,7 +63,7 @@ internal object LinuxDistroLauncher {
     fun ensureGraphicsPackages(id: String, wayland: Boolean, onOutput: (String) -> Unit = {}): Pair<Int, String> {
         val required = if (wayland) "weston Xwayland openbox tint2 xterm gnome-terminal python3 python xdpyinfo xsetroot gtk-launch" else "openbox tint2 xterm gnome-terminal python3 python xdpyinfo xsetroot gtk-launch"
         val packageCommand = when (id) {
-            "debian", "ubuntu", "kali" -> "apt_retry update && apt_retry install -y --no-install-recommends " + (if (wayland) "weston xwayland xkb-data x11-utils x11-xserver-utils openbox tint2 xterm gnome-terminal dbus-daemon dbus-x11 libgtk-3-bin thunar python3 python-is-python3 cmatrix sl htop" else "x11-utils x11-xserver-utils openbox tint2 xterm gnome-terminal libgtk-3-bin python3 python-is-python3 cmatrix sl htop")
+            "debian", "ubuntu", "kali" -> "apt_retry update && apt_retry install -y --no-install-recommends " + (if (wayland) "weston xwayland xkb-data x11-utils x11-xserver-utils openbox tint2 xterm gnome-terminal dbus-daemon dbus-x11 libgtk-3-bin thunar xfconf python3 python-is-python3 cmatrix sl htop" else "x11-utils x11-xserver-utils openbox tint2 xterm gnome-terminal dbus-daemon dbus-x11 libgtk-3-bin thunar xfconf python3 python-is-python3 cmatrix sl htop")
             "alpine" -> "apk update && apk add " + (if (wayland) "weston xwayland xkeyboard-config xdpyinfo xsetroot openbox tint2 xterm dbus gtk+3 cmatrix sl htop" else "xdpyinfo xsetroot openbox tint2 xterm gtk+3 cmatrix sl htop")
             "arch" -> "pacman -Sy --noconfirm " + (if (wayland) "weston xorg-xwayland xkeyboard-config xorg-xdpyinfo xorg-xsetroot openbox tint2 xterm dbus gtk3 cmatrix sl htop" else "xorg-xdpyinfo xorg-xsetroot openbox tint2 xterm gtk3 cmatrix sl htop")
             "fedora", "rocky" -> "dnf install -y " + (if (wayland) "weston xorg-x11-server-Xwayland xkeyboard-config xorg-x11-utils xsetroot openbox tint2 xterm dbus-daemon gtk3 cmatrix sl htop" else "xorg-x11-utils xsetroot openbox tint2 xterm gtk3 cmatrix sl htop")
