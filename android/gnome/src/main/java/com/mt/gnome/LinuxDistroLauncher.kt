@@ -436,11 +436,8 @@ internal object LinuxDistroLauncher {
                 nohup env DISPLAY=:0 GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb xterm -title 'MT-Desk Linux terminal' -e /bin/sh -lc ${quote(terminalCommand)} >/tmp/mt-desk-app.log 2>&1 </dev/null &
             else
                 command -v gtk-launch >/dev/null 2>&1 || { echo 'gtk-launch is not installed'; exit 127; }
-                if command -v dbus-run-session >/dev/null 2>&1; then
-                    nohup dbus-run-session -- env DISPLAY=:0 GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb SDL_VIDEODRIVER=x11 gtk-launch '${safe}' >/tmp/mt-desk-app.log 2>&1 </dev/null &
-                else
-                    nohup env DISPLAY=:0 GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb SDL_VIDEODRIVER=x11 gtk-launch '${safe}' >/tmp/mt-desk-app.log 2>&1 </dev/null &
-                fi
+                test -S /run/user/0/bus || { echo 'D-Bus session bus is unavailable'; exit 125; }
+                nohup env DISPLAY=:0 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/0/bus GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb SDL_VIDEODRIVER=x11 gtk-launch '${safe}' >/tmp/mt-desk-app.log 2>&1 </dev/null &
             fi
             launch_pid=${'$'}!
             sleep 1
