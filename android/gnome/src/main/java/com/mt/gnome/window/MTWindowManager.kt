@@ -57,6 +57,7 @@ class MTWindowManager(
 
         fun focus() {
             frame.bringToFront()
+            taskbar.bringToFront()
             frame.isSelected = true
             task.isSelected = true
             handles.values.filter { it !== this }.forEach {
@@ -204,6 +205,10 @@ class MTWindowManager(
             isClickable = true
             setOnClickListener { handle.focus() }
         }
+        var resizeStartX = 0f
+        var resizeStartY = 0f
+        var resizeStartWidth = 0
+        var resizeStartHeight = 0
         val task = control(spec.title) { handle.restore() }.apply { visibility = View.GONE }
         lateinit var close: TextView
         lateinit var maximize: TextView
@@ -217,6 +222,40 @@ class MTWindowManager(
         titleBar.addView(close)
         frame.addView(titleBar, LinearLayout.LayoutParams(-1, dp(38)))
         frame.addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
+        val resizeGrip = TextView(desktop.context).apply {
+            text = "◢"
+            textSize = 14f
+            gravity = Gravity.CENTER
+            setTextColor(0xFFB9C7DA.toInt())
+            setBackgroundColor(0x55344863)
+            setOnTouchListener { _, event ->
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        focus()
+                        resizeStartX = event.rawX
+                        resizeStartY = event.rawY
+                        val p = frame.layoutParams as FrameLayout.LayoutParams
+                        resizeStartWidth = p.width
+                        resizeStartHeight = p.height
+                        true
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        if (!maximized) {
+                            val p = frame.layoutParams as FrameLayout.LayoutParams
+                            p.width = max(dp(spec.minWidthDp), resizeStartWidth + (event.rawX - resizeStartX).toInt())
+                                .coerceAtMost((desktop.width - p.leftMargin).coerceAtLeast(dp(spec.minWidthDp)))
+                            p.height = max(dp(spec.minHeightDp), resizeStartHeight + (event.rawY - resizeStartY).toInt())
+                                .coerceAtMost((desktop.height - p.topMargin - dp(42)).coerceAtLeast(dp(spec.minHeightDp)))
+                            frame.layoutParams = p
+                        }
+                        true
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> true
+                    else -> true
+                }
+            }
+        }
+        body.addView(resizeGrip, FrameLayout.LayoutParams(dp(28), dp(28), Gravity.BOTTOM or Gravity.END))
         val availableW = (desktop.width - dp(24)).coerceAtLeast(dp(spec.minWidthDp))
         val availableH = (desktop.height - dp(64)).coerceAtLeast(dp(spec.minHeightDp))
         val width = min(dp(spec.widthDp), availableW)
