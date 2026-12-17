@@ -77,6 +77,33 @@ The Android project packages both pinned MagicDesk graphics engines:
 
 Packaging these engines is a graphics-runtime foundation, not proof that Linux GUI applications already render correctly as Android desktop windows. The Linux GUI path still requires session lifecycle management, selected-distro command execution, display socket integration, Android Surface hosting, input and clipboard bridges, and device validation. A discovered `.desktop` file or installed GUI package does not prove that its window can be displayed on the A04e.
 
+## MT Terminal plugin and GNOME Terminal source
+
+The branch pins the upstream GNOME Terminal repository as a recursive Git
+submodule at `vendor/mt-terminal/gnome-terminal`:
+
+- Upstream: https://github.com/GNOME/gnome-terminal
+- Pinned upstream commit: `18605d5d69940fc6bf46e563bf193efadd4f7f41`
+- License: GPL-3.0 (see the upstream `COPYING` file).
+- The GitHub Actions workflow verifies the pinned source and builds the MT-Desk
+  APK containing the `mt.terminal` MT Apps plugin entry.
+
+The MT Terminal plugin opens as an independent MTWindowManager-managed window.
+It provides the GNOME Terminal launch entry and Linux distribution management.
+The actual GNOME Terminal executable is installed inside the selected Linux
+root filesystem by that distribution's package manager; it is not a standalone
+Android GTK binary. GNOME Terminal relies on GTK and VTE and runs as a Linux
+guest application.
+
+**Important current limitation:** the plugin's control window is native to
+MT-Desk, but the GNOME Terminal GTK surface still attaches through
+`LinuxDisplayHostActivity`. The renderer has not yet been moved into
+`MTWindowManager`, so the actual terminal surface is not yet an embedded MT
+window. The pinned upstream source is vendored for reproducibility and license
+tracking; this Android build does not cross-compile GNOME Terminal/VTE into an
+Android APK. CI builds the MT-Desk plugin host APK, while the guest distribution
+supplies the ARM64 GNOME Terminal package.
+
 ## Linux distributions and GNOME Terminal
 
 The Terminal dock shortcut opens the distribution catalogue. MT-Desk checks installed supported distributions for the real `gnome-terminal` package; if it is missing, the catalogue provides an install action for the selected distro. MT-Desk does not embed a terminal emulator, Termux terminal view, or interactive host PTY.
