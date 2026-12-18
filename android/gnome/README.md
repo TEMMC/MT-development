@@ -52,13 +52,14 @@ contract:
   MT Apps menu.
 - Registry regression tests are wired into the MT-Desk Gradle unit-test task.
 
-**Integration status:** the Linux GUI renderer still runs in
-`LinuxDisplayHostActivity`; its `LorieView` and Linux session lifecycle have
-not yet been refactored into an attachable in-process surface. Linux apps are
-therefore not yet hosted as MT windows. The MT Apps registry is an in-process
-extension API; a secure on-device plugin package installer, signature
-verification and permission UI are not yet implemented. Full keyboard/mouse
-routing into embedded Linux surfaces also remains pending.
+**Integration status:** Linux GUI launches now use `MTLinuxDisplayView`,
+which attaches the bundled `LorieView` directly to an MTWindowManager window.
+The old `LinuxDisplayHostActivity` source and manifest entry are removed.
+Touch events and key events are forwarded through the bundled Termux:X11 input
+pipeline. Hardware mouse capture, multi-client lifecycle handling, and
+end-to-end Galaxy A04e validation still require testing. The MT Apps registry
+remains an in-process extension API; a secure on-device plugin package
+installer, signature verification and permission UI are not yet implemented.
 
 The Linux launcher now initializes a persistent per-distro session D-Bus socket
 at `/run/user/0/bus` before X11 GTK launches and changes the terminal shortcut
