@@ -693,20 +693,37 @@ class GnomeHomeActivity : Activity() {
     }
 
     private fun launchLinuxApp(app: LinuxDesktopApp) {
-        val display = Intent(this, LinuxDisplayHostActivity::class.java)
-            .putExtra(LinuxDisplayHostActivity.EXTRA_DISTRO, app.distro)
-            .putExtra(LinuxDisplayHostActivity.EXTRA_DESKTOP_ID, app.desktopId)
-            .putExtra(LinuxDisplayHostActivity.EXTRA_APP_LABEL, app.name)
-            .putExtra(LinuxDisplayHostActivity.EXTRA_DESKTOP_EXEC, app.exec)
-            .putExtra(LinuxDisplayHostActivity.EXTRA_DESKTOP_TERMINAL, app.terminal)
-        RootWindowBridge(this).launchFreeformLinuxDisplay(
-            app.distro, app.desktopId, app.name, app.exec, app.terminal
-        ) {
-            try { startActivity(display) } catch (error: Throwable) {
-                AlertDialog.Builder(this).setTitle("Could not open Linux display")
-                    .setMessage(error.message ?: error.toString())
-                    .setPositiveButton("OK", null).show()
-            }
+        val manager = mtWindowManager ?: return toast("MT window manager is not ready")
+        val windowId = "linux.${app.distro}.${app.desktopId.ifBlank { "terminal" }}"
+            .replace(Regex("[^A-Za-z0-9_.-]"), "_")
+        val surface = try {
+            MTLinuxDisplayView(
+                activity = this,
+                distro = app.distro,
+                desktopId = app.desktopId.takeIf { it.isNotBlank() },
+                appLabel = app.name,
+                desktopExec = app.exec,
+                desktopTerminal = app.terminal
+            )
+        } catch (error: Throwable) {
+            toast("Could not create embedded Linux surface: ${error.message}")
+            return
+        }
+        try {
+            manager.open(
+                MTWindowManager.WindowSpec(
+                    id = windowId,
+                    title = app.name,
+                    widthDp = 760,
+                    heightDp = 520,
+                    minWidthDp = 320,
+                    minHeightDp = 220
+                ),
+                surface
+            )
+        } catch (error: Throwable) {
+            surface.dispose()
+            toast("Could not open Linux MT window: ${error.message}")
         }
     }
 
