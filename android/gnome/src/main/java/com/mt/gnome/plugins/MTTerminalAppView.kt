@@ -59,7 +59,7 @@ class MTTerminalAppView(
         }, LayoutParams(-1, dp(44)).apply { topMargin = dp(8) })
 
         addView(TextView(context).apply {
-            text = "The MT Terminal launcher is a managed MT window. Until the Linux renderer is attached directly to MTWindowManager, the GNOME Terminal surface opens through the existing Linux display host."
+            text = "The GNOME Terminal graphics surface is attached directly to this MT window. No Android display-host Activity or separate freeform window is used."
             textSize = 11f
             setTextColor(Color.rgb(155, 166, 185))
             setPadding(0, dp(16), 0, 0)
