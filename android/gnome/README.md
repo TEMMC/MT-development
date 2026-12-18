@@ -52,13 +52,14 @@ contract:
   MT Apps menu.
 - Registry regression tests are wired into the MT-Desk Gradle unit-test task.
 
-**Integration status:** the Linux GUI renderer still runs in
-`LinuxDisplayHostActivity`; its `LorieView` and Linux session lifecycle have
-not yet been refactored into an attachable in-process surface. Linux apps are
-therefore not yet hosted as MT windows. The MT Apps registry is an in-process
-extension API; a secure on-device plugin package installer, signature
-verification and permission UI are not yet implemented. Full keyboard/mouse
-routing into embedded Linux surfaces also remains pending.
+**Integration status:** Linux GUI launches now use `MTLinuxDisplayView`,
+which attaches the bundled `LorieView` directly to an MTWindowManager window.
+The old `LinuxDisplayHostActivity` source and manifest entry are removed.
+Touch events and key events are forwarded through the bundled Termux:X11 input
+pipeline. Hardware mouse capture, multi-client lifecycle handling, and
+end-to-end Galaxy A04e validation still require testing. The MT Apps registry
+remains an in-process extension API; a secure on-device plugin package
+installer, signature verification and permission UI are not yet implemented.
 
 The Linux launcher now initializes a persistent per-distro session D-Bus socket
 at `/run/user/0/bus` before X11 GTK launches and changes the terminal shortcut
@@ -76,6 +77,38 @@ The Android project packages both pinned MagicDesk graphics engines:
 - X11 and Wayland are separate session protocols. Xwayland is not enabled by the pinned Wayland runtime; X11 applications use the X11 backend, while native Wayland applications use Wayland.
 
 Packaging these engines is a graphics-runtime foundation, not proof that Linux GUI applications already render correctly as Android desktop windows. The Linux GUI path still requires session lifecycle management, selected-distro command execution, display socket integration, Android Surface hosting, input and clipboard bridges, and device validation. A discovered `.desktop` file or installed GUI package does not prove that its window can be displayed on the A04e.
+
+## MT Terminal plugin and GNOME Terminal source
+
+The branch pins the upstream GNOME Terminal repository as a recursive Git
+submodule at `vendor/mt-terminal/gnome-terminal`:
+
+- Upstream: https://github.com/GNOME/gnome-terminal
+- Pinned upstream commit: `18605d5d69940fc6bf46e563bf193efadd4f7f41`
+- License: GPL-3.0 (see the upstream `COPYING` file).
+- The GitHub Actions workflow verifies the pinned source and builds the MT-Desk
+  APK containing the `mt.terminal` MT Apps plugin entry.
+
+The MT Terminal plugin opens as an independent MTWindowManager-managed window.
+It provides the GNOME Terminal launch entry and Linux distribution management.
+The actual GNOME Terminal executable is installed inside the selected Linux
+root filesystem by that distribution's package manager; it is not a standalone
+Android GTK binary. GNOME Terminal relies on GTK and VTE and runs as a Linux
+guest application.
+
+**Embedded display architecture:** Linux applications are now routed to
+`MTLinuxDisplayView`, a View attached directly to an `MTWindowManager`
+window. It initializes the bundled Lorie renderer, binds to the in-process X11
+server service, forwards touchscreen input, and launches the guest Linux
+application on the shared X11 display. The Android
+`LinuxDisplayHostActivity` and its manifest registration have been removed;
+Linux launches no longer use Android freeform Activities.
+
+The GNOME Terminal executable and VTE remain ARM64 Linux guest packages supplied
+by the selected distribution. The Android APK contains the MT plugin and
+renderer integration, not a cross-compiled Android GTK/VTE binary. The new
+embedded surface path still requires a successful CI build and on-device
+validation before it can be considered verified.
 
 ## Linux distributions and GNOME Terminal
 

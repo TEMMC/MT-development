@@ -55,6 +55,7 @@ import com.mt.gnome.plugins.MTAppFactory
 import com.mt.gnome.plugins.MTAppRegistration
 import com.mt.gnome.plugins.MTAppRegistry
 import com.mt.gnome.plugins.MTAppsHost
+import com.mt.gnome.plugins.MTTerminalAppView
 
 class GnomeHomeActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("mt_gnome", MODE_PRIVATE) }
@@ -244,7 +245,6 @@ class GnomeHomeActivity : Activity() {
         }
         if (::clock.isInitialized) updateClock()
         if (::desktop.isInitialized) {
-            if (prefs.getBoolean(LinuxDisplayHostActivity.KEY_MINIMIZED, false)) buildDesktop()
             // Reload the timestamp invalidated by package provisioning in a
             // Linux display window before deciding whether the cached menu is fresh.
             lastLinuxScanAt = prefs.getLong("linux_apps_scan_time", 0L)
@@ -372,27 +372,6 @@ class GnomeHomeActivity : Activity() {
             setOnClickListener { showDesktopMenu(this) }
         }
         top.addView(menu, LinearLayout.LayoutParams(-2, dp(38)))
-        if (prefs.getBoolean(LinuxDisplayHostActivity.KEY_MINIMIZED, false)) {
-            val minimized = Button(this).apply {
-                text = "▣  " + (prefs.getString(LinuxDisplayHostActivity.KEY_MINIMIZED_LABEL, "Linux apps") ?: "Linux apps")
-                isAllCaps = false
-                textSize = 10f
-                setTextColor(Color.WHITE)
-                background = rounded(themeColors()[1], 9)
-                setOnClickListener {
-                    val task = try {
-                        (getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager).appTasks
-                            .firstOrNull { it.taskInfo.topActivity?.className?.endsWith("LinuxDisplayHostActivity") == true }
-                    } catch (_: Exception) { null }
-                    try {
-                        if (task != null) task.moveToFront()
-                        else startActivity(Intent(this@GnomeHomeActivity, LinuxDisplayHostActivity::class.java)
-                            .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP))
-                    } catch (_: Exception) { toast("Could not restore Linux display window") }
-                }
-            }
-            top.addView(minimized, LinearLayout.LayoutParams(-2, dp(36)).apply { rightMargin = dp(6) })
-        }
         top.addView(label(prefs.getString("desktop_profile_name", "Desktop") ?: "Desktop", 12, Color.WHITE, true).apply {
             gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), 0, 0, 0)
         }, LinearLayout.LayoutParams(0, -1, 1f))
@@ -692,20 +671,37 @@ class GnomeHomeActivity : Activity() {
     }
 
     private fun launchLinuxApp(app: LinuxDesktopApp) {
-        val display = Intent(this, LinuxDisplayHostActivity::class.java)
-            .putExtra(LinuxDisplayHostActivity.EXTRA_DISTRO, app.distro)
-            .putExtra(LinuxDisplayHostActivity.EXTRA_DESKTOP_ID, app.desktopId)
-            .putExtra(LinuxDisplayHostActivity.EXTRA_APP_LABEL, app.name)
-            .putExtra(LinuxDisplayHostActivity.EXTRA_DESKTOP_EXEC, app.exec)
-            .putExtra(LinuxDisplayHostActivity.EXTRA_DESKTOP_TERMINAL, app.terminal)
-        RootWindowBridge(this).launchFreeformLinuxDisplay(
-            app.distro, app.desktopId, app.name, app.exec, app.terminal
-        ) {
-            try { startActivity(display) } catch (error: Throwable) {
-                AlertDialog.Builder(this).setTitle("Could not open Linux display")
-                    .setMessage(error.message ?: error.toString())
-                    .setPositiveButton("OK", null).show()
-            }
+        val manager = mtWindowManager ?: return toast("MT window manager is not ready")
+        val windowId = "linux.${app.distro}.${app.desktopId.ifBlank { "terminal" }}"
+            .replace(Regex("[^A-Za-z0-9_.-]"), "_")
+        val surface = try {
+            MTLinuxDisplayView(
+                activity = this,
+                distro = app.distro,
+                desktopId = app.desktopId.takeIf { it.isNotBlank() },
+                appLabel = app.name,
+                desktopExec = app.exec,
+                desktopTerminal = app.terminal
+            )
+        } catch (error: Throwable) {
+            toast("Could not create embedded Linux surface: ${error.message}")
+            return
+        }
+        try {
+            manager.open(
+                MTWindowManager.WindowSpec(
+                    id = windowId,
+                    title = app.name,
+                    widthDp = 760,
+                    heightDp = 520,
+                    minWidthDp = 320,
+                    minHeightDp = 220
+                ),
+                surface
+            )
+        } catch (error: Throwable) {
+            surface.dispose()
+            toast("Could not open Linux MT window: ${error.message}")
         }
     }
 
@@ -719,8 +715,7 @@ class GnomeHomeActivity : Activity() {
     }
 
     private fun registerBuiltinMTApps() {
-        if (mtAppRegistry.find("mt.settings") != null) return
-        mtAppsHost?.register(
+        if (mtAppRegistry.find("mt.settings") == null) mtAppsHost?.register(
             MTAppRegistration(
                 MTAppDescriptor(
                     id = "mt.settings",
@@ -744,6 +739,41 @@ class GnomeHomeActivity : Activity() {
                 }
             )
         )
+        if (mtAppRegistry.find("mt.terminal") == null) mtAppsHost?.register(
+            MTAppRegistration(
+                MTAppDescriptor(
+                    id = "mt.terminal",
+                    name = "MT Terminal",
+                    version = "1.0.0",
+                    description = "GNOME Terminal for the selected Linux distribution",
+                    icon = "terminal"
+                ),
+                MTAppFactory { context ->
+                    MTTerminalAppView(
+                        context,
+                        onLaunch = { launchGnomeTerminalFromMTApp() },
+                        onManageDistributions = { startActivity(Intent(this, DistroCatalogActivity::class.java)) }
+                    )
+                }
+            )
+        )
+    }
+
+    /** Launch the real GNOME Terminal desktop entry from an installed distro. */
+    private fun launchGnomeTerminalFromMTApp() {
+        val selected = prefs.getString("active_distro", null)
+        val app = linuxApps.firstOrNull {
+            (selected == null || it.distro == selected) &&
+                (it.exec.contains("gnome-terminal") || it.desktopId.contains("gnome-terminal", true))
+        } ?: linuxApps.firstOrNull {
+            it.exec.contains("gnome-terminal") || it.desktopId.contains("gnome-terminal", true)
+        }
+        if (app != null) {
+            launchLinuxApp(app)
+        } else {
+            toast("GNOME Terminal is not installed in an available Linux distribution. Open Linux Distributions to install it.")
+            startActivity(Intent(this, DistroCatalogActivity::class.java))
+        }
     }
 
     private fun showMTApps() {
@@ -1773,18 +1803,12 @@ class GnomeHomeActivity : Activity() {
             item("Open distribution catalogue", "Download, install and manage supported ARM64 Linux distributions") {
                 startActivity(Intent(this, DistroCatalogActivity::class.java))
             }
-            item("Linux display method", "Current: " + if (prefs.getString(LinuxDisplayHostActivity.KEY_BACKEND, LinuxDisplayHostActivity.BACKEND_WAYLAND) == LinuxDisplayHostActivity.BACKEND_WAYLAND) "Wayland + Xwayland" else "X11 fallback") {
-                val modes = arrayOf("Wayland + Xwayland (recommended)", "X11 fallback")
-                val selected = if (prefs.getString(LinuxDisplayHostActivity.KEY_BACKEND, LinuxDisplayHostActivity.BACKEND_WAYLAND) == LinuxDisplayHostActivity.BACKEND_WAYLAND) 0 else 1
-                AlertDialog.Builder(this).setTitle("Linux display method")
-                    .setSingleChoiceItems(modes, selected) { choice, index ->
-                        prefs.edit()
-                            .putString(LinuxDisplayHostActivity.KEY_BACKEND, if (index == 0) LinuxDisplayHostActivity.BACKEND_WAYLAND else LinuxDisplayHostActivity.BACKEND_X11)
-                            .putBoolean("linux_display_backend_explicit", true)
-                            .apply()
-                        choice.dismiss()
-                        toast("Display method saved. It applies to the next Linux window.")
-                    }.setNegativeButton("Cancel", null).show()
+            item("Linux display method", "Embedded X11 renderer inside native MT windows") {
+                AlertDialog.Builder(this)
+                    .setTitle("Native MT Linux windows")
+                    .setMessage("Linux applications are rendered directly inside MT-Desk managed windows using the bundled X11 renderer. No Android display-host Activity or separate freeform window is used.")
+                    .setPositiveButton("OK", null)
+                    .show()
             }
             item("Linux window size", "Choose the initial size of Linux application windows") {
                 val sizes = arrayOf("Compact (75%)", "Large (88%)", "Nearly full screen (96%)")
@@ -2352,37 +2376,6 @@ class GnomeHomeActivity : Activity() {
 }
 
 private class RootWindowBridge(private val activity: Activity) {
-    fun launchFreeformLinuxDisplay(
-        distro: String,
-        desktopId: String,
-        label: String,
-        exec: String,
-        terminal: Boolean,
-        fallback: () -> Unit
-    ) {
-        Thread {
-            val orientation = "settings put global enable_freeform_support 1 && settings put global force_resizable_activities 1"
-            val component = "${activity.packageName}/com.mt.gnome.LinuxDisplayHostActivity"
-            val command = orientation +
-                " && am start --windowingMode 5 -n " + shellQuote(component) +
-                " --es " + shellQuote(LinuxDisplayHostActivity.EXTRA_DISTRO) + " " + shellQuote(distro) +
-                " --es " + shellQuote(LinuxDisplayHostActivity.EXTRA_DESKTOP_ID) + " " + shellQuote(desktopId) +
-                " --es " + shellQuote(LinuxDisplayHostActivity.EXTRA_APP_LABEL) + " " + shellQuote(label) +
-                " --es " + shellQuote(LinuxDisplayHostActivity.EXTRA_DESKTOP_EXEC) + " " + shellQuote(exec) +
-                " --ez " + shellQuote(LinuxDisplayHostActivity.EXTRA_DESKTOP_TERMINAL) + " " + if (terminal) "true" else "false"
-            val result = runRoot(command)
-            val launched = result.contains("Starting:") && !result.contains("Error:") &&
-                !result.contains("Exception") && result.contains("exit=0")
-            activity.runOnUiThread {
-                if (!launched) {
-                    Toast.makeText(activity, "Freeform Linux window unavailable; opening normally", Toast.LENGTH_LONG).show()
-                    fallback()
-                }
-            }
-        }.apply { isDaemon = true; name = "MT-Desk-LinuxFreeform"; start() }
-    }
-
-
     fun launchFreeformComponent(component: String, orientation: String, fallback: () -> Unit) {
         Thread {
             val rotationCommand = when (orientation) {
