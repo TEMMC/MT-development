@@ -12,8 +12,8 @@ import android.widget.TextView
  * MT Apps entry point for the vendored GNOME Terminal guest application.
  *
  * The plugin itself is a native MT-Desk View. Its Linux terminal surface is
- * currently presented by the existing Linux display host; embedding that
- * renderer directly in MTWindowManager is a separate graphics-host task.
+ * rendered by MTLinuxDisplayView directly inside MTWindowManager; no display-host
+ * Activity or Android freeform window is used.
  */
 class MTTerminalAppView(
     context: Context,
