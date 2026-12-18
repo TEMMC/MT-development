@@ -58,7 +58,7 @@ internal class MTLinuxDisplayView(
             gravity = Gravity.TOP or Gravity.START
         }
         MainActivity.getInstance().initLorieView(activity)
-        renderer = requireNotNull(MainActivity.getInstance().lorieViewForMtDesk()) {
+        renderer = requireNotNull(MainActivity.getInstance().getLorieView()) {
             "The bundled Lorie renderer could not be initialized"
         }
         (renderer.parent as? ViewGroup)?.removeView(renderer)
