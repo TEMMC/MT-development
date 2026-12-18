@@ -2404,37 +2404,6 @@ class GnomeHomeActivity : Activity() {
 }
 
 private class RootWindowBridge(private val activity: Activity) {
-    fun launchFreeformLinuxDisplay(
-        distro: String,
-        desktopId: String,
-        label: String,
-        exec: String,
-        terminal: Boolean,
-        fallback: () -> Unit
-    ) {
-        Thread {
-            val orientation = "settings put global enable_freeform_support 1 && settings put global force_resizable_activities 1"
-            val component = "${activity.packageName}/com.mt.gnome.LinuxDisplayHostActivity"
-            val command = orientation +
-                " && am start --windowingMode 5 -n " + shellQuote(component) +
-                " --es " + shellQuote(LinuxDisplayHostActivity.EXTRA_DISTRO) + " " + shellQuote(distro) +
-                " --es " + shellQuote(LinuxDisplayHostActivity.EXTRA_DESKTOP_ID) + " " + shellQuote(desktopId) +
-                " --es " + shellQuote(LinuxDisplayHostActivity.EXTRA_APP_LABEL) + " " + shellQuote(label) +
-                " --es " + shellQuote(LinuxDisplayHostActivity.EXTRA_DESKTOP_EXEC) + " " + shellQuote(exec) +
-                " --ez " + shellQuote(LinuxDisplayHostActivity.EXTRA_DESKTOP_TERMINAL) + " " + if (terminal) "true" else "false"
-            val result = runRoot(command)
-            val launched = result.contains("Starting:") && !result.contains("Error:") &&
-                !result.contains("Exception") && result.contains("exit=0")
-            activity.runOnUiThread {
-                if (!launched) {
-                    Toast.makeText(activity, "Freeform Linux window unavailable; opening normally", Toast.LENGTH_LONG).show()
-                    fallback()
-                }
-            }
-        }.apply { isDaemon = true; name = "MT-Desk-LinuxFreeform"; start() }
-    }
-
-
     fun launchFreeformComponent(component: String, orientation: String, fallback: () -> Unit) {
         Thread {
             val rotationCommand = when (orientation) {
