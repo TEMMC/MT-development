@@ -157,8 +157,12 @@ jobs:
           grep -q 'implementation(project(":wayland-runtime"))' android/gnome/build.gradle.kts
           grep -q 'CmdEntryPoint' android/gnome/src/main/java/com/termux/x11/CmdEntryPoint.java
           echo "MT-Desk uses its matching bundled Termux:X11 ABI and the independent MagicDesk Wayland runtime."
-          grep -q 'KEY_BACKEND_EXPLICIT, false' android/gnome/src/main/java/com/mt/gnome/LinuxDisplayHostActivity.kt
-          grep -q 'startX11WindowManager' android/gnome/src/main/java/com/mt/gnome/LinuxDisplayHostActivity.kt
+          test -f android/gnome/src/main/java/com/mt/gnome/MTLinuxDisplayView.kt
+          grep -q 'MainActivity.getInstance().initLorieView(activity)' android/gnome/src/main/java/com/mt/gnome/MTLinuxDisplayView.kt
+          grep -q 'manager.open(' android/gnome/src/main/java/com/mt/gnome/GnomeHomeActivity.kt
+          grep -q 'MTLinuxDisplayView(' android/gnome/src/main/java/com/mt/gnome/GnomeHomeActivity.kt
+          ! grep -q 'LinuxDisplayHostActivity' android/gnome/src/main/AndroidManifest.xml
+          test ! -f android/gnome/src/main/java/com/mt/gnome/LinuxDisplayHostActivity.kt
           grep -q 'fun startX11WindowManager' android/gnome/src/main/java/com/mt/gnome/LinuxDistroLauncher.kt
           grep -q "xsetroot -solid '#172033'" android/gnome/src/main/java/com/mt/gnome/LinuxDistroLauncher.kt
           grep -q 'xterm -title' android/gnome/src/main/java/com/mt/gnome/LinuxDistroLauncher.kt
