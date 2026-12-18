@@ -95,14 +95,19 @@ root filesystem by that distribution's package manager; it is not a standalone
 Android GTK binary. GNOME Terminal relies on GTK and VTE and runs as a Linux
 guest application.
 
-**Important current limitation:** the plugin's control window is native to
-MT-Desk, but the GNOME Terminal GTK surface still attaches through
-`LinuxDisplayHostActivity`. The renderer has not yet been moved into
-`MTWindowManager`, so the actual terminal surface is not yet an embedded MT
-window. The pinned upstream source is vendored for reproducibility and license
-tracking; this Android build does not cross-compile GNOME Terminal/VTE into an
-Android APK. CI builds the MT-Desk plugin host APK, while the guest distribution
-supplies the ARM64 GNOME Terminal package.
+**Embedded display architecture:** Linux applications are now routed to
+`MTLinuxDisplayView`, a View attached directly to an `MTWindowManager`
+window. It initializes the bundled Lorie renderer, binds to the in-process X11
+server service, forwards touchscreen input, and launches the guest Linux
+application on the shared X11 display. The Android
+`LinuxDisplayHostActivity` and its manifest registration have been removed;
+Linux launches no longer use Android freeform Activities.
+
+The GNOME Terminal executable and VTE remain ARM64 Linux guest packages supplied
+by the selected distribution. The Android APK contains the MT plugin and
+renderer integration, not a cross-compiled Android GTK/VTE binary. The new
+embedded surface path still requires a successful CI build and on-device
+validation before it can be considered verified.
 
 ## Linux distributions and GNOME Terminal
 
