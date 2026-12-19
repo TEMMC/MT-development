@@ -554,4 +554,3 @@ internal object LinuxDistroLauncher {
 
     private fun quote(value: String): String =
         "'" + value.replace("'", "'\\''") + "'"
-}
