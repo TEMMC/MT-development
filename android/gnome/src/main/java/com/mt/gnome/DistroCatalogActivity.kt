@@ -171,17 +171,9 @@ class DistroCatalogActivity : Activity() {
     }
 
     private fun launchTerminal(id: String) {
-        status.text = "Starting the MT-Desk X11 display…"
-        try {
-            val display = android.content.Intent(this, LinuxDisplayHostActivity::class.java)
-                .putExtra(LinuxDisplayHostActivity.EXTRA_DISTRO, id)
-            prefs.edit().putString("active_distro", id).apply()
-            startActivity(display)
-        } catch (error: Throwable) {
-            AlertDialog.Builder(this).setTitle("Could not start Linux display")
-                .setMessage(error.message ?: error.toString())
-                .setPositiveButton("OK", null).show()
-        }
+        prefs.edit().putString("active_distro", id).apply()
+        status.text = "Distribution selected. Open GNOME Terminal from MT Apps to launch it inside an MT-Desk window."
+        Toast.makeText(this, "Open GNOME Terminal from MT Apps", Toast.LENGTH_LONG).show()
     }
 
     private fun installGnomeTerminal(d: Distro) {
