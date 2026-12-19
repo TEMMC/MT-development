@@ -2076,7 +2076,7 @@ class GnomeHomeActivity : Activity() {
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
         dialog.window?.setLayout(savedWidth,savedHeight)
         dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-        dialog.window?.attributes=dialog.window?.attributes?.apply { gravity=Gravity.CENTER; dimAmount=.42f }
+        dialog.window?.let { window -> window.attributes = window.attributes.apply { gravity=Gravity.CENTER; dimAmount=.42f } }
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
     }
 
